@@ -113,19 +113,21 @@ The repo is public. The images in `docs/assets/` must never show real Slack cont
 
 ### `preview.png` for herdr.dev
 
-`preview.png` at the repo root is the picture on herdr.dev and at the top of the README. It is 2400 x 1500 px. It is not a screenshot. It shows a mockup of the `main-slack` window at 1.4 times the UI scale, with rounded corners and a soft shadow, on a dark gradient.
+`preview.png` at the repo root is the picture on herdr.dev and at the top of the README. It is 2400 x 1500 px. It is not a screenshot. It shows a mockup of the `main-slack` window (1540 x 884) at 1.4 times the UI scale, with rounded corners and a soft shadow, on a dark gradient.
 
 - **Real renders of the mods**, from invented data:
   - `preview-panel.png`: the conversation view of a thread, 368 x 774 px, with an image, reactions, a file and a typed draft in the composer. Make it with the scratch-copy method above, with an overlay of that size. Put the draft in the composer and set the composer's focus look.
-  - `usage-meter.png` and `button.png`.
+  - `usage-meter.png` (268 x 140 px, four rows) and `button.png`.
+  - `stats-strip.png` (1271 x 24 px) and `stats-card.png` (the MACHINE card, 352 px wide). Make them with a scratch copy of `mods/stats` that gets invented data in `init` and stubs `spaces`, `agents` and `terminals` in its own module. In the card copy, give the strip's hover cards an empty `content`: one element can have only one parent.
 - **Drawn by the script**, with invented names and text:
   - the sidebar, with spaces and agents (working, done and idle)
+  - the MACHINE card's shadow and rounded corners: the script pastes `stats-card.png` under the MACHINE group
   - the tab bar and the status bar
   - two agent panes: a Claude Code session that Send to agent started, and a Codex test run.
 - **Colours:** from the screens (`panel.png` included) and from Herdr's default theme.
-- **Labels:** three small pills in the margin point at Send to agent, the usage meter and the composer. `--no-labels` leaves them out.
+- **Labels:** four small pills in the margin point at Send to agent, the stats strip, the usage meter and the composer. Each line and its dot touch no text. `--no-labels` leaves them out.
 
-1. Make the screens in `docs/assets/screens/` again first, if the mods changed.
+1. Make the screens in `docs/assets/screens/` again first, if the mods changed. Render on a Retina screen: the screens are 2x.
 2. Run the script. It needs macOS for the system fonts:
 
    ```sh

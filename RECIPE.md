@@ -1,6 +1,6 @@
 # Slack for Herdr
 
-Herdr's own window with two additions. A usage meter sits above Settings in the sidebar and shows Claude 5-hour, Claude 7-day and Codex use. A Slack button sits right of Files and Changes in the tab bar and opens a Slack panel in the right-hand panel stack. The panel lists your DMs, group DMs and mentions, one row for each conversation or thread. It reads a conversation in place, replies when you click Send, and sends a message to a Claude Code agent with one click. When you open or answer a conversation there, it marks it read in Slack too (a switch under the gear). Nothing else in Slack changes.
+Herdr's own window with three additions. A thin stats strip above the tab bar shows your spaces, agents, subagents and shells, your Mac's CPU and RAM, the MCP servers that run in Docker, and this month's Claude and Codex cost. Each of its four groups opens a hover card with details. A usage meter sits above Settings in the sidebar and shows Claude 5-hour, Claude 7-day, Fable 7-day and Codex use. A Slack button sits right of Files and Changes in the tab bar and opens a Slack panel in the right-hand panel stack. The panel lists your DMs, group DMs and mentions, one row for each conversation or thread. It reads a conversation in place, replies when you click Send, and sends a message to a Claude Code agent with one click. When you open or answer a conversation there, it marks it read in Slack too (a switch under the gear). Nothing else in Slack changes.
 
 ![Slack for Herdr](preview.png)
 
@@ -11,13 +11,24 @@ Left to right, then top to bottom. All colours are theme names, so the layout fo
 - **Sidebar** (`sidebar`, 268 px, `chrome`), top to bottom:
   - Herdr's brand row (46 px), and the spaces and agents lists.
   - The usage meter, then Settings and Add machine (69 px).
-- **Usage meter** (`usage`, 100 px, `chrome`, a 1 px `border` line on top):
-  - Three rows: `Claude 5h`, `Claude 7d` and `Codex 7d`. The Codex window name comes from its data. A fourth row shows a second Codex window, if Codex reports one.
-  - Each row is 22 px high, with 6 px between rows, 16 px side padding and 12 px text.
+- **Usage meter** (`usage`, 140 px, `chrome`, a 1 px `border` line on top):
+  - Four rows: `Claude 5h`, `Claude 7d`, `Fable 7d` and `Codex 7d`. The Codex window name comes from its data. A fifth row shows a second Codex window, if Codex reports one.
+  - Each row is 22 px high, with 16 px side padding and 12 px text. The space above, between and below the rows is the same: 10 px for four rows, 5 px for five.
   - Each row has three columns. The first is the label (`muted`) over a 3 px bar. The second is the percent (36 px wide, right-aligned). The third is the time to reset (50 px wide, `dim`, for example `4h30m`).
   - The bar track is `border`. The bar and the percent are `foreground`, `blocked` at 80% or more, and `ansi1` at 95% or more.
   - Unknown shows a dash, never `0%`. A passed reset shows `reset` and no number. Data older than 60 min is `dim`, and the tooltip gives its age.
-  - Narrower than 160 px (the rail), the meter shows only the three percents, 10.5 px.
+  - Narrower than 160 px (the rail), the meter shows only the percents, 10.5 px.
+- **Stats strip** (`stats`, 24 px, `chrome`, a 1 px `border` line under it), the full width above the tab bar:
+  - Four groups in columns with 1 px `border` lines between them. Each column is as wide as its values, plus an equal share of the space left. Each group is a 10 px `dim` label, then 11 px values with `dim` words.
+  - `WORK`: spaces, agents, subagents (`sub`) and shells, then `N working` (`working`), `N blocked` (`blocked`) and `N done`, each only when not 0.
+  - `MACHINE`: `CPU` and `RAM`, each with a 12 px ring. The rings are green (CPU) and teal (RAM), `blocked` at 75% or more and `ansi1` at 90% or more.
+  - `MCP`: `N up`, and `N restarting` (or another state) in `blocked` when a container is not running. `Docker off` when Docker does not answer.
+  - `BURN · DEC`: a 12 px flame (`blocked`), this month's cost and `+$N today`.
+  - Hover a group for its card. All four cards share one design: 352 px wide, radius 12, a title with a pill, rows of tiles (a 10 px upper-case label over a 16 px value) and a footer line. Tiles in a row have the same width and height.
+    - **Agents:** Main and Sub, then Working, Blocked, Done (soft green) and Idle with a dot each, then one tile for each program (Claude Code orange, Codex violet) with its share.
+    - **This Mac:** CPU with the peak and a 5-minute line chart, RAM with a bar in three parts (App, Wired, Compressed), a tile for each part, and the four programs that use the most memory.
+    - **MCP containers:** Up and Not running, then a table of image, CPU, RAM and uptime, five a page, with a pager.
+    - **Month so far:** Total and Today, a bar split into Claude (orange) and Codex (violet), a tile for each, and tokens in and out in full.
 - **Tab bar** (`tabs-row`, 42 px): Herdr's own tabs, `+`, Files and Changes, then the Slack button block (`slack-button`, 104 px).
   - The button is 26 px high, 12 px text, with a hash icon and the word `Slack`, like Files and Changes. Its background is `selected` while the panel shows Slack.
   - An unread count sits in a 16 px pill (`accent`, text `accent_foreground`, `99+` at most).
@@ -60,9 +71,10 @@ Left to right, then top to bottom. All colours are theme names, so the layout fo
 
 ## How it behaves
 
-- **Agent status:** this layout draws agent status only with Herdr's own `spaces`, `agents`, `tabs` and `pane` mods, as in `main`. Working agents show a spinner, and blocked and done agents show a `blocked` or `done` dot. The two new mods show no agent status.
-- **Timers:** each of these runs every 60 s. No timer redraws for animation.
+- **Agent status:** this layout draws agent status only with Herdr's own `spaces`, `agents`, `tabs` and `pane` mods, as in `main`. Working agents show a spinner, and blocked and done agents show a `blocked` or `done` dot. The stats strip counts agents and their states, and the other new mods show no agent status.
+- **Timers:** each of these runs every 60 s unless it says otherwise. No timer redraws for animation.
   - The meter reads the usage files.
+  - The stats strip reads CPU and RAM every 10 s, `docker ps` and `docker stats` every 30 s, and `npx ccusage@latest daily` every 10 min. Its WORK counts are live.
   - The button copy polls Slack.
   - The panel moves the relative times, and refreshes an open conversation view.
   - Also, the button copy reads `shared("slack.refresh")` and `shared("slack.marked")` once a second. It draws nothing. It polls only on a new request, and publishes only when a new mark moves a read mark.

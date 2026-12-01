@@ -2,9 +2,9 @@
 
 # Slack for Herdr
 
-<p align="center"><img src="preview.png" alt="The main-slack window: a Slack thread with a reply draft in the panel, a Claude Code agent that reads the thread, a Codex test run, and the usage meter"></p>
+<p align="center"><img src="preview.png" alt="The main-slack window: the stats strip with its MACHINE card open, a Slack thread with a reply draft in the panel, a Claude Code agent that reads the thread, a Codex test run, and the usage meter"></p>
 
-Slack for Herdr (repo `herdr-slack`) adds three mods to Herdr.app on macOS. One is a usage meter for Claude and Codex. One is a stats bar for your agents, your Mac, MCP containers and the month's cost. The third is a Slack panel for your DMs and mentions, where you can read a conversation and reply. One click sends a Slack message to a Claude Code agent.
+Slack for Herdr (repo `herdr-slack`) adds three mods to Herdr.app on macOS. One is a usage meter for Claude, Fable and Codex. One is a stats strip for your agents, your Mac, MCP containers and the month's cost. The third is a Slack panel for your DMs and mentions, where you can read a conversation and reply. One click sends a Slack message to a Claude Code agent.
 
 Slack for Herdr is an independent project. It is not made by, or affiliated with, the makers of Herdr or Slack.
 
@@ -17,9 +17,12 @@ Slack for Herdr is an independent project. It is not made by, or affiliated with
     <td align="center"><img src="docs/assets/screens/filters.png" width="260" alt="Include and exclude filters, the Mark read in Slack switch and the Send to agent settings, with the space picker, above the list"><br>Filters and agent</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/screens/usage-meter.png" width="260" alt="Usage meter with Claude 5h, Claude 7d and Codex 7d"><br>Usage meter</td>
+    <td align="center"><img src="docs/assets/screens/usage-meter.png" width="260" alt="Usage meter with Claude 5h, Claude 7d, Fable 7d and Codex 7d"><br>Usage meter</td>
+    <td align="center"><img src="docs/assets/screens/stats-card.png" width="200" alt="The MACHINE hover card: CPU with a line chart, RAM in three parts, and the top programs by memory"><br>Stats card</td>
     <td align="center"><img src="docs/assets/screens/button.png" width="104" alt="Slack button with an unread count"><br>Slack button</td>
-    <td></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center"><img src="docs/assets/screens/stats-strip.png" width="780" alt="Stats strip with WORK, MACHINE, MCP and BURN groups"><br>Stats strip</td>
   </tr>
 </table>
 
@@ -28,11 +31,12 @@ The screens show invented people, channels and numbers. They come from the real 
 ## Features
 
 - **Usage meter** (`mods/usage-meter`), above Settings in the sidebar:
-  - Claude 5-hour and 7-day use and Codex use, each as percent used and time to reset.
+  - Claude 5-hour and 7-day use, Fable 7-day use and Codex use, each as percent used and time to reset.
+  - Fable numbers come from Claude Code's cached `/usage` reply.
   - Claude numbers come from Claude Code's status line.
   - When the Claude numbers are more than an hour old and you use the Mac, a hidden one-word Claude Haiku session refreshes them. A click on the meter does the same. There is at most one refresh in 30 min.
   - Codex numbers come from Codex's own session logs.
-- **Stats strip** (`mods/stats`), one thin line above the tab bar, on the right: WORK (spaces, agents, subagents, shells), MACHINE (CPU and RAM rings), MCP (Docker containers) and BURN (this month's cost from `ccusage`). Each group has a hover card with details.
+- **Stats strip** (`mods/stats`), one thin line above the tab bar, the full width: WORK (spaces, agents, subagents, shells), MACHINE (CPU and RAM rings), MCP (Docker containers) and BURN (this month's cost from `ccusage`). Each group has a hover card with details, all in one tile design.
 - **Slack button** (`mods/slack`), right of Files and Changes in the tab bar, with an unread count. It opens and closes the Slack panel.
 - **Slack panel**, in the right-hand panel stack:
   - Your DMs, group DMs and mentions, one row for each conversation or thread, with photos and unread counts.
