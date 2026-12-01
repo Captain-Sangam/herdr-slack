@@ -1,8 +1,8 @@
 # Builds preview.png, the herdr.dev picture of the main-slack layout: a mockup of the
-# window on a dark backdrop. The Slack panel, the usage meter and the Slack button are
-# real renders of the mods from invented data (docs/assets/screens/). The script draws
-# the rest of the window (sidebar, tab bar, two agent panes, status bar) with invented
-# names and text only. Colours come from the screens and Herdr's default theme.
+# window on a dark backdrop. The Slack panel, the usage meter, the Slack button, the stats
+# strip and its MACHINE hover card are real renders of the mods from invented data
+# (docs/assets/screens/). The script draws the rest of the window (sidebar, tab bar, two
+# agent panes, status bar) with invented names and text only. Colours come from the screens and Herdr's default theme.
 # macOS only (system fonts).
 #   uv run --with pillow==11.3.0 python scripts/preview.py [--no-labels] [--out FILE]
 import sys
@@ -13,8 +13,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 SCREENS = ROOT / "docs/assets/screens"
 S = 2  # the screens are 2x renders; the window is drawn at 2x too
-W, H = 1540, 860  # logical window size
-SIDEBAR, PANEL, TABS, STATUS, METER, FOOTER = 268, 368, 42, 28, 100, 69
+W, H = 1540, 884  # logical window size
+SIDEBAR, PANEL, STRIP, TABS, STATUS, METER, FOOTER = 268, 368, 24, 42, 28, 140, 69
 UI = 1.4  # final pixels per logical pixel, so text stays legible when the gallery shrinks it
 OUT_W, OUT_H = 2400, 1500
 LABELS = "--no-labels" not in sys.argv
@@ -24,8 +24,12 @@ panel = Image.open(SCREENS / "panel.png").convert("RGB")  # colours only
 conversation = Image.open(SCREENS / "preview-panel.png").convert("RGB")
 meter = Image.open(SCREENS / "usage-meter.png").convert("RGB")
 button = Image.open(SCREENS / "button.png").convert("RGB")
-top, bottom = TABS + 8, H - STATUS - 8
+strip = Image.open(SCREENS / "stats-strip.png").convert("RGB")
+card = Image.open(SCREENS / "stats-card.png").convert("RGB")
+top, bottom = STRIP + TABS + 8, H - STATUS - 8
 assert conversation.size == (PANEL * S, (bottom - top) * S), "render preview-panel.png at 368 x 774"
+assert meter.size == (SIDEBAR * S, METER * S), "render usage-meter.png at 268 x 140"
+assert strip.size == ((W - SIDEBAR - 1) * S, STRIP * S), "render stats-strip.png at 1271 x 24"
 
 
 def brightest(img, box):
@@ -33,7 +37,7 @@ def brightest(img, box):
 
 
 # Theme colours, sampled from the screens, and Herdr's default theme for the agent states.
-chrome = meter.getpixel((20, 100))
+chrome = meter.getpixel((20, 140))
 background = panel.getpixel((12, 600))
 border = next(panel.getpixel((300, y)) for y in range(150, 200) if sum(panel.getpixel((300, y))) > sum(background) + 20)
 foreground = brightest(panel, (30, 30, 100, 60))
@@ -130,7 +134,7 @@ for n, (space, task, state, tile) in enumerate(agents):
     text(38, y, f"{space} · {task}", foreground if n == 0 else muted, 12.5)
     status(state, SIDEBAR - 22, y + 8.5)
 meter_top = H - FOOTER - METER
-img.paste(meter.crop((6, 6, 530, 194)), (6, meter_top * S + 6))
+img.paste(meter, (0, meter_top * S))
 hline(0, SIDEBAR, meter_top)
 hline(0, SIDEBAR, H - FOOTER)
 ring(25, H - FOOTER + 18, 6, muted, 1)  # Settings
@@ -139,24 +143,26 @@ text(42, H - FOOTER + 10, "Settings", muted, 13)
 text(19, H - FOOTER + 37, "+", dim, 14)
 text(42, H - FOOTER + 38, "Add machine", dim, 13)
 
-# ── Tab bar: tabs, +, Files, Changes, the Slack button ──
+# ── The stats strip, then the tab bar: tabs, +, Files, Changes, the Slack button ──
 left = SIDEBAR + 1
-hline(left, W, TABS - 1)
+img.paste(strip, (left * S, 0))
+T = STRIP  # the tab bar starts under the strip
+hline(left, W, T + TABS - 1)
 x = left + 10
 for n, name in enumerate(["slack Bea Kim", "notes", "shell"]):
     width = 26 + len(name) * 7
     if n == 0:
-        rect(x, 7, x + width, 36, fill=selected, outline=border, radius=7)
-    text(x + 13, 13, name, foreground if n == 0 else muted, 12.8)
+        rect(x, T + 7, x + width, T + 36, fill=selected, outline=border, radius=7)
+    text(x + 13, T + 13, name, foreground if n == 0 else muted, 12.8)
     x += width + 3
 slack_x = W - 104
-img.paste(button.crop((4, 4, button.width - 4, button.height - 4)), (slack_x * S + 4, 4))  # without its overlay frame
-text(slack_x - 228, 13, "+", muted, 15)
-rect(slack_x - 196, 14, slack_x - 186, 28, outline=muted, radius=2)  # Files
-text(slack_x - 180, 13, "Files", muted, 12)
-ring(slack_x - 112, 16, 2.5, muted, 1)  # Changes
-ring(slack_x - 104, 26, 2.5, muted, 1)
-text(slack_x - 96, 13, "Changes", muted, 12)
+img.paste(button.crop((4, 4, button.width - 4, button.height - 4)), (slack_x * S + 4, (T * S) + 4))  # without its overlay frame
+text(slack_x - 228, T + 13, "+", muted, 15)
+rect(slack_x - 196, T + 14, slack_x - 186, T + 28, outline=muted, radius=2)  # Files
+text(slack_x - 180, T + 13, "Files", muted, 12)
+ring(slack_x - 112, T + 16, 2.5, muted, 1)  # Changes
+ring(slack_x - 104, T + 26, 2.5, muted, 1)
+text(slack_x - 96, T + 13, "Changes", muted, 12)
 
 # ── Body: two agent panes, and the Slack panel's conversation view ──
 panel_x = W - 8 - PANEL
@@ -255,6 +261,19 @@ rect(x0 + 14, bottom - 62, x1 - 14, bottom - 30, outline=dim, radius=6)
 lines(x0 + 26, bottom - 54, [[("›", muted)]])
 lines(x0 + 18, bottom - 24, [[("  ⏎ send  ·  ⌃C quit", dim)]])
 
+# ── The MACHINE hover card, open under its group in the strip, with a soft shadow ──
+CARD_X, CARD_Y, CARD_R = left + 437, STRIP + 4, 12  # MACHINE starts 437 px into the strip
+cw, ch = card.size
+corners = Image.new("L", (cw * 4, ch * 4), 0)
+ImageDraw.Draw(corners).rounded_rectangle((0, 0, cw * 4 - 1, ch * 4 - 1), CARD_R * S * 4, fill=255)
+corners = corners.resize((cw, ch), Image.LANCZOS)
+shade = Image.new("L", img.size, 0)
+shade.paste(corners, (CARD_X * S, (CARD_Y + 8) * S))
+shade = shade.filter(ImageFilter.GaussianBlur(20 * S)).point(lambda v: round(v * 0.55))
+img = Image.composite(Image.new("RGB", img.size, (0, 0, 0)), img, shade)
+img.paste(card, (CARD_X * S, CARD_Y * S), corners)
+d = ImageDraw.Draw(img)
+
 # ── Status bar ──
 hline(left, W, H - STATUS)
 text(left + 12, H - STATUS + 7, "This computer  ·  main  ·  6 agents", muted, 11.5)
@@ -323,9 +342,11 @@ def pill(label, cx, cy, target):
 
 
 if LABELS:
-    tab = at(left + 10 + (26 + 13 * 7) / 2, 7)  # the tab that Send to agent opened
+    tab = at(370, STRIP + 7)  # the tab that Send to agent opened, through a clear column of the strip
     pill("Send to agent", tab[0], my // 2, tab)
-    pill("Claude + Codex usage", at(SIDEBAR / 2, 0)[0], my + win_h + my // 2, at(SIDEBAR / 2, meter_top + 84))
+    pill("Claude, Fable + Codex usage", at(SIDEBAR / 2, 0)[0], my + win_h + my // 2, at(SIDEBAR / 2, meter_top + 124))
+    mcp = at(left + 925, STRIP / 2)  # the empty end of the MCP group in the strip
+    pill("Agents, Mac, MCP + cost", mcp[0] + 200, my // 2, mcp)
     pill("Reply from Herdr", at(panel_x + PANEL / 2, 0)[0], my + win_h + my // 2, at(panel_x + PANEL / 2, bottom - 7))
 out = Image.alpha_composite(out.convert("RGBA"), over).convert("RGB")
 out.save(OUT, optimize=True)

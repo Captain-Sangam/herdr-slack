@@ -1,4 +1,4 @@
-// Claude 5h, Claude 7d and Codex use, above Settings in the sidebar.
+// Claude 5h, Claude 7d, Fable 7d and Codex use, above Settings in the sidebar.
 // Claude numbers come from the status line's cache; when that is over an hour old and
 // the Mac is in use (or on a click), a one-word Haiku session refreshes it.
 
@@ -7,6 +7,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { exec, hc, home, readTextFile, theme, layout, notify } from "herdr";
 import {
   parseClaude,
+  parseFable,
   parseCodex,
   cell,
   windowName,
@@ -48,6 +49,7 @@ const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 export default class UsageMeter extends View {
   init(_props, cx) {
     this.claude = null;
+    this.fable = null;
     this.codex = null;
     this.probing = false;
     this.refresh(cx, false);
@@ -64,6 +66,10 @@ export default class UsageMeter extends View {
       this.claude =
         parseClaude(await readTextFile(this.cachePath()).catch(() => null)) ??
         this.claude;
+      this.fable =
+        parseFable(
+          await readTextFile(`${home()}/.claude.json`).catch(() => null),
+        ) ?? this.fable;
       const codex = await exec("sh", ["-c", CODEX]).catch(() => null);
       this.codex = parseCodex(codex?.stdout) ?? this.codex;
       cx.notify();
@@ -179,6 +185,7 @@ export default class UsageMeter extends View {
 
   rows(now) {
     const c = this.claude,
+      f = this.fable,
       x = this.codex;
     const rows = [
       {
@@ -192,6 +199,12 @@ export default class UsageMeter extends View {
         label: "Claude 7d",
         ...cell(c?.week, c?.at, now),
         w: c?.week,
+      },
+      {
+        id: "f7",
+        label: "Fable 7d",
+        ...cell(f?.week, f?.at, now),
+        w: f?.week,
       },
       {
         id: "x1",
@@ -262,9 +275,11 @@ export default class UsageMeter extends View {
         );
     }
     // Fixed columns: label and bar (flexible), percent, reset time. Nothing wraps.
+    // The 140 px block (layout/main-slack.jq) minus the rows leaves equal space above,
+    // between and below them: 10 px for 4 rows, 5 px for 5.
     return root
       .px(16)
-      .gap(rows.length > 3 ? 2 : 6)
+      .gap(rows.length > 4 ? 5 : 10)
       .text_size(12)
       .children(
         rows.map((r) =>

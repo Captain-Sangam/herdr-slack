@@ -64,7 +64,7 @@
           "id": "usage",
           "type": "block",
           "size": {
-            "px": 100
+            "px": 140
           },
           "content": {
             "mod": "usage-meter"
@@ -90,6 +90,18 @@
       "type": "column",
       "resizable": false,
       "children": [
+        {
+          "id": "stats",
+          "type": "block",
+          "size": {
+            "px": 24
+          },
+          "resizable": false,
+          "window_drag": true,
+          "content": {
+            "mod": "stats"
+          }
+        },
         {
           "id": "tabs-row",
           "type": "row",

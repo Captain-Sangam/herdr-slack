@@ -11,13 +11,13 @@ This page lists the outside facts that the code depends on. They come from Herdr
 
 The mods import these names. The installed guide `~/.config/herdr-app/AGENTS.md` and the `.d.ts` files next to it describe them.
 
-| Module      | Names                                                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gpui-kit`  | `View`, `div`, `svg`, `image`                                                                                                                              |
-| `gpui-base` | `h_flex`, `v_flex`, `InputState`, `Input`, `TextareaState`, `Textarea`, `Scrollbar`, `ScrollHandle`, `TextView`                                            |
-| `herdr`     | `exec`, `hc`, `home`, `appHome`, `readTextFile`, `theme`, `layout`, `notify`, `run`, `props`, `shared`, `setShared`, `spaces`, `knownAgents`, `pickFolder` |
-| Built-ins   | `fetch`, `localStorage`, `console.log`                                                                                                                     |
-| `cx`        | `cx.timer.every`, `cx.timer.after`, `cx.spawn`, `cx.sleep`, `cx.notify`, `cx.focus_handle`, `cx.stop_propagation`, `cx.bind_keys`                          |
+| Module      | Names                                                                                                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gpui-kit`  | `View`, `div`, `svg`, `image`, `PathBuilder`                                                                                                                                      |
+| `gpui-base` | `h_flex`, `v_flex`, `InputState`, `Input`, `TextareaState`, `Textarea`, `Scrollbar`, `ScrollHandle`, `TextView`, `HoverCard`                                                      |
+| `herdr`     | `exec`, `hc`, `home`, `appHome`, `readTextFile`, `theme`, `layout`, `notify`, `run`, `props`, `shared`, `setShared`, `spaces`, `agents`, `terminals`, `knownAgents`, `pickFolder` |
+| Built-ins   | `fetch`, `localStorage`, `console.log`, `window.paint_path`                                                                                                                       |
+| `cx`        | `cx.timer.every`, `cx.timer.after`, `cx.spawn`, `cx.sleep`, `cx.notify`, `cx.focus_handle`, `cx.stop_propagation`, `cx.bind_keys`                                                 |
 
 Facts that the design relies on:
 
@@ -35,6 +35,10 @@ Facts that the design relies on:
 - `knownAgents()` gives the agents of the + menu: `key`, `name`, `icon`, `tint`, `run` (the argv) and `installed`. Codex's `run` is `codex --no-daemon`. It checks at most once a minute and rejects when the check fails.
 - `image()` reads paths relative to `~/.config/herdr-app`. A save of a file under `mods/` reloads the mod.
 - `TextView.markdown(id, text)` draws CommonMark, with strike (`~~`). `on_link_click` replaces its own link handler.
+- `spaces()`, `agents()` and `terminals()` are live: a change draws the mod again. `terminals()` has `state`, `parent` and `program.agent` for each terminal. `agents()` has `status` and `program.name`.
+- `HoverCard.new(id).trigger(el).content(card)` opens the card when the pointer rests on the trigger. The JS has no open state.
+- `window.paint_path(PathBuilder.stroke(w)…arc_to(…).build(), color)` draws the stats rings. Path coordinates are px in the element's bounds.
+- The mod runtime has no `Intl`, so `toLocaleString` options do nothing. `money()` puts in the commas itself.
 - Herdr's default UI font draws no bold and no italic, also through `font_weight` and `italic()`. The font family `.SystemUIFont` draws both, so the view sets it on its `TextView`.
 
 ### 1.2 Layout ids
@@ -46,6 +50,7 @@ Facts that the design relies on:
 | `panel-body`     | `layout/main-slack.jq`, button copy | The Slack panel goes into this stack. `active` tells which child shows. |
 | `panel`          | Button copy                         | `hidden` tells if the panel column shows.                               |
 | `sidebar`        | Usage meter                         | `size.px` under 160 means the narrow rail form.                         |
+| `stats`          | `layout/main-slack.jq`              | The stats strip, a 24 px row before `tabs-row`.                         |
 
 ### 1.3 Commands
 
@@ -78,19 +83,23 @@ The usage meter runs these for the probe:
 
 ### 1.5 macOS programs
 
-| Program                                                        | Used for                                                        |
-| -------------------------------------------------------------- | --------------------------------------------------------------- |
-| `security`                                                     | Reads the token from the Keychain.                              |
-| `curl`                                                         | Downloads images. Gets the token on stdin for Slack files.      |
-| `ioreg`                                                        | `HIDIdleTime`: how long since the last keyboard or mouse input. |
-| `open`                                                         | Opens a permalink in Slack.                                     |
-| `sh`, `find`, `ls`, `tail`, `grep`, `sed`, `mkdir`, `mv`, `rm` | The Codex read and the image cache.                             |
+| Program                                                                | Used for                                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `security`                                                             | Reads the token from the Keychain.                                       |
+| `curl`                                                                 | Downloads images. Gets the token on stdin for Slack files.               |
+| `ioreg`                                                                | `HIDIdleTime`: how long since the last keyboard or mouse input.          |
+| `open`                                                                 | Opens a permalink in Slack.                                              |
+| `sh`, `find`, `ls`, `tail`, `grep`, `sed`, `mkdir`, `mv`, `rm`         | The Codex read and the image cache.                                      |
+| `sysctl -n hw.ncpu hw.memsize`, `vm_stat`, `ps -A -o %cpu=,rss=,comm=` | The stats CPU, RAM and top programs, every 10 s.                         |
+| `docker ps --format '{{json .}}'`                                      | The stats bar's MCP containers, every 30 s.                              |
+| `docker stats --no-stream --format '{{json .}}'`                       | CPU (`CPUPerc`) and RAM (`MemUsage`) of each container, matched by `ID`. |
+| `npx --yes ccusage@latest daily --since YYYYMM01 --json`               | The stats bar's BURN, every 10 min.                                      |
 
 ## 2. Slack Web API
 
 ### 2.1 Methods and scopes
 
-All calls send the user token in an `Authorization: Bearer` header. The reads are `GET https://slack.com/api/<method>`. The only write is `POST https://slack.com/api/chat.postMessage` with a JSON body.
+All calls send the user token in an `Authorization: Bearer` header. The reads are `GET https://slack.com/api/<method>`. There are two writes: `POST https://slack.com/api/chat.postMessage` with a JSON body, and `POST https://slack.com/api/conversations.mark` with a form body (`application/x-www-form-urlencoded`).
 
 | Method                  | Caller        | Parameters                                                       | Scopes                                                             |
 | ----------------------- | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -104,13 +113,18 @@ All calls send the user token in an `Authorization: Bearer` header. The reads ar
 | `conversations.replies` | Button, panel | `channel`, `ts`, `limit=200` (`limit=1` in the button), `cursor` | The same `*:history` scopes                                        |
 | File thumbnail URLs     | Button, panel | `GET` on `thumb_360` (or the nearest size)                       | `files:read`                                                       |
 | `chat.postMessage`      | Panel         | JSON: `channel`, `text`, `thread_ts` for a thread reply          | `chat:write`                                                       |
+| `conversations.mark`    | Panel         | Form: `channel`, `ts`                                            | `channels:write`, `groups:write`, `im:write`, `mpim:write`         |
 
 - The two search queries are `<@USER_ID>` (mentions) and `to:me` (DMs and group DMs). `USER_ID` comes from `auth.test`.
-- `slack-app-manifest.yaml` asks for exactly the scopes in this table. All of them are read scopes except `chat:write`.
+- `slack-app-manifest.yaml` asks for exactly the scopes in this table. All of them are read scopes except `chat:write` and the four `*:write` scopes.
 - `chat.postMessage` with a user token posts as that user. The body is `application/json; charset=utf-8`. The text goes as typed: Slack escapes `<`, `>` and `&` itself.
 - Its answer has `ts` and `message`. The view shows that message at once.
 - The app has no bot user, and token rotation is off, so the user token does not expire.
 - `conversations.info` and `conversations.replies` are Tier 3 methods: 50+ calls each minute. The poller makes at most 30 `conversations.info` calls and 20 `conversations.replies` calls in each poll.
+- `conversations.mark` is a Tier 3 method too. Each mark from the panel makes one `conversations.info` call and at most one `conversations.mark` call.
+- `conversations.mark` sets the user's read position in the conversation to `ts`, forward or back. So the panel reads `last_read` with `conversations.info` just before each mark, and skips a mark that would move it back ([ADR 0015](adr/0015-read-state-both-ways.md)).
+- A reply with `chat.postMessage` does not clear the conversation's unread state in Slack.
+- Slack has no documented method that marks a thread read. `subscriptions.thread.mark` and the like are private, and the panel does not use them.
 - `conversations.replies` with `limit=1` returns the parent and the first reply.
 - `last_read` moves forward when you read in Slack, and back after "Mark unread".
 
@@ -161,6 +175,13 @@ A failed reply shows one line over the composer:
 | `ratelimited`, HTTP 429  | Slack rate limit. Wait a minute, then send again.                             |
 | `fetch` throws           | Cannot reach Slack. Look in Slack before you send again.                      |
 
+A failed `conversations.mark` never shows in the view:
+
+| Error                                                                             | What the panel does                                                                                     |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `missing_scope`                                                                   | Shows "Needs write permission to mark read in Slack" in the settings. No more marks until a token read. |
+| `not_in_channel`, `channel_not_found`, `invalid_timestamp`, `ratelimited`, others | Skips that mark.                                                                                        |
+
 ## 3. Claude Code status line
 
 Claude Code passes a JSON object on stdin to the status-line command. The meter needs these fields:
@@ -182,7 +203,37 @@ claude --model claude-haiku-5-5 --strict-mcp-config --disable-slash-commands \
   --tools "" --system-prompt "Reply with ok." "ok"
 ```
 
-## 4. Codex session logs
+### 3.1 Cached `/usage` reply
+
+Claude Code keeps its last `/usage` reply in `~/.claude.json`. The Fable row reads only these fields ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)):
+
+| Field                                                                  | Meaning                                   |
+| ---------------------------------------------------------------------- | ----------------------------------------- |
+| `cachedUsageUtilization.fetchedAtMs`                                   | Time of the reply, in Unix milliseconds.  |
+| `cachedUsageUtilization.utilization.limits[].kind`                     | `weekly_scoped` for a limit of one model. |
+| `cachedUsageUtilization.utilization.limits[].scope.model.display_name` | `Fable` for the Fable limit.              |
+| `cachedUsageUtilization.utilization.limits[].percent`                  | Percent of the limit used.                |
+| `cachedUsageUtilization.utilization.limits[].resets_at`                | Reset time, as an ISO 8601 string.        |
+
+- With no numeric `fetchedAtMs`, the meter keeps its last good value.
+- With no Fable entry, the row shows a dash.
+
+## 4. ccusage
+
+The stats bar reads these fields of `ccusage daily --json`:
+
+| Field                                 | Meaning                                       |
+| ------------------------------------- | --------------------------------------------- |
+| `daily[].period`                      | The local date, `YYYY-MM-DD`.                 |
+| `daily[].totalCost`                   | The day's cost at API rates, in USD.          |
+| `daily[].inputTokens`, `outputTokens` | The day's tokens, without cache tokens.       |
+| `daily[].modelBreakdowns[].modelName` | `claude-*` counts as Claude, others as Codex. |
+| `daily[].modelBreakdowns[].cost`      | That model's cost for the day.                |
+
+- `ccusage` reads the Claude Code and Codex logs on the Mac. It sends nothing.
+- A run takes some seconds. The bar keeps the last good value while it runs and after a failure.
+
+## 5. Codex session logs
 
 Codex writes its session logs to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`, one JSON object per line. The meter reads these fields:
 

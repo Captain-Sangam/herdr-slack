@@ -6,9 +6,10 @@
 
 def need($id): if any(.. | objects; .id == $id) then . else error("main.json has no node \"\($id)\"") end;
 
-def usage: { id: "usage", type: "block", size: { px: 100 }, content: { mod: "usage-meter" } };
+def usage: { id: "usage", type: "block", size: { px: 140 }, content: { mod: "usage-meter" } };
 def slack_button: { id: "slack-button", type: "block", size: { px: 104 }, window_drag: true,
                     content: { mod: "slack", props: { role: "button" } } };
+def stats: { id: "stats", type: "block", size: { px: 24 }, resizable: false, window_drag: true, content: { mod: "stats" } };
 def slack_panel: { id: "slack", type: "block", content: { mod: "slack", props: { role: "panel" } } };
 
 need("sidebar-footer") | need("tabs") | need("panel-body")
@@ -16,8 +17,10 @@ need("sidebar-footer") | need("tabs") | need("panel-body")
     if type == "object" and (.children | type) == "array" then
       .children |= map(
         if .id == "sidebar-footer" then usage, .
-        # The tab bar becomes a row: Herdr's own tabs block, then the Slack button.
+        # The stats strip goes above the tab bar. The tab bar becomes a row: Herdr's own
+        # tabs block, then the Slack button.
         elif .id == "tabs" then
+          stats,
           { id: "tabs-row", type: "row", size: .size, resizable: false,
             children: [ (.size = { weight: 1 }), slack_button ] }
         else . end)

@@ -20,7 +20,7 @@ This page tells how to set up herdr-slack on a Mac. It covers the Slack app, the
 5. Click Install to Workspace. If Slack asks for an admin approval, ask an admin to approve the app.
 6. Open OAuth & Permissions. Copy the User OAuth Token. It starts with `xoxp`.
 
-The manifest asks for read user scopes, `chat:write` for replies, and no bot user ([interfaces](interfaces.md#21-methods-and-scopes)). The token can post as you. The mods post only when you send a reply.
+The manifest asks for read user scopes, `chat:write` for replies, the `*:write` scopes to mark read in Slack, and no bot user ([interfaces](interfaces.md#21-methods-and-scopes)). The token can post as you and move your read position. The mods post only when you send a reply. They move your read position only with `conversations.mark`, under the "Mark read in Slack" switch.
 
 ## 3. Store the token in the Keychain
 
@@ -81,9 +81,9 @@ If your status-line script is a bash script that reads its input with one `jq` c
 The installer does these steps in this order:
 
 1. Makes `~/.cache/herdr-slack`.
-2. Copies `mods/usage-meter` and `mods/slack` to `~/.config/herdr-app/mods/`. Herdr reloads the running copies.
+2. Copies `mods/usage-meter`, `mods/slack` and `mods/stats` to `~/.config/herdr-app/mods/`. Herdr reloads the running copies.
 3. Builds the new layout from `~/.config/herdr-app/layouts/main.json` into a temporary file, with `layout/main-slack.jq`.
-4. Runs `herdr-app check` on both mods.
+4. Runs `herdr-app check` on the three mods.
 5. Moves the temporary file to `~/.config/herdr-app/layouts/main-slack.json`.
 6. Runs `herdr-app do layout.switch --name main-slack`.
 
@@ -99,6 +99,7 @@ Files that herdr-slack writes:
 | ------------------------------------------------------------------------ | --------------------------------------- |
 | `~/.config/herdr-app/mods/usage-meter/`                                  | `install.sh`                            |
 | `~/.config/herdr-app/mods/slack/`                                        | `install.sh`                            |
+| `~/.config/herdr-app/mods/stats/`                                        | `install.sh`                            |
 | `~/.config/herdr-app/layouts/main-slack.json`                            | `install.sh`                            |
 | `~/.config/herdr-app/shared.json`, `slack.*` keys and `workspace.panels` | The `slack` mod, through Herdr          |
 | `~/.config/herdr-app/data/slack/`, `data/usage-meter/`                   | The mods' `localStorage`, through Herdr |
@@ -118,6 +119,12 @@ Files that herdr-slack writes:
   1. Do the steps above, and add the user scope `chat:write`.
   2. Make sure that Slack shows "Send messages on your behalf" when you reinstall.
   3. Open a conversation in the panel and send a reply. Until the reinstall, each reply fails with "Needs the chat:write permission".
+- **To turn on Mark read in Slack** (an app made before the `*:write` scopes):
+  1. Do the steps above, and add the user scopes `channels:write`, `groups:write`, `im:write` and `mpim:write`.
+  2. Read the permission list when you reinstall. It now has write access to your channels, private channels, DMs and group DMs ([SECURITY.md](../SECURITY.md#scopes-and-posts)).
+  3. In the panel, click the gear. Turn "Mark read in Slack" off, then on. The panel then reads the token from the Keychain again. A restart of Herdr does the same.
+  4. Open a DM that is unread in Slack. Within about 10 s, Slack shows it read.
+  - Until the reinstall, the settings show "Needs write permission to mark read in Slack". The rest of the panel works.
 
 ## 7. Uninstall
 
@@ -130,7 +137,7 @@ Files that herdr-slack writes:
 2. Remove the mods, the layout, their stored data and the image cache:
 
    ```sh
-   rm -rf ~/.config/herdr-app/mods/usage-meter ~/.config/herdr-app/mods/slack \
+   rm -rf ~/.config/herdr-app/mods/usage-meter ~/.config/herdr-app/mods/slack ~/.config/herdr-app/mods/stats \
      ~/.config/herdr-app/layouts/main-slack.json \
      ~/.config/herdr-app/data/usage-meter ~/.config/herdr-app/data/slack \
      ~/.config/herdr-app/.slack-cache
