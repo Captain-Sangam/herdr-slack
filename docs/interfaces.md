@@ -217,6 +217,7 @@ Claude Code keeps its last `/usage` reply in `~/.claude.json`. The Fable row rea
 
 - With no numeric `fetchedAtMs`, the meter keeps its last good value.
 - With no Fable entry, the row shows a dash.
+- A sign-in or a logout deletes `cachedUsageUtilization`. A normal session does not write it again. `claude -p --strict-mcp-config --no-session-persistence /usage` writes it, with no model call ([ADR 0018](adr/0018-fable-usage-refresh.md)).
 
 ## 4. ccusage
 

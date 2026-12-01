@@ -1,10 +1,21 @@
 // Claude 5h, Claude 7d, Fable 7d and Codex use, above Settings in the sidebar.
 // Claude numbers come from the status line's cache; when that is over an hour old and
-// the Mac is in use (or on a click), a one-word Haiku session refreshes it.
+// the Mac is in use (or on a click), a one-word Haiku session refreshes it. Fable comes
+// from Claude Code's /usage cache; when that is missing or old, `claude -p /usage`
+// writes it again without a model call.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { exec, hc, home, readTextFile, theme, layout, notify } from "herdr";
+import {
+  exec,
+  hc,
+  home,
+  readTextFile,
+  theme,
+  layout,
+  notify,
+  checking,
+} from "herdr";
 import {
   parseClaude,
   parseFable,
@@ -13,6 +24,7 @@ import {
   windowName,
   idleSeconds,
   probeDue,
+  usageDue,
   span,
   MINUTE,
   STALE,
@@ -31,6 +43,13 @@ const PROBE_ARGV = [
   "--system-prompt",
   "Reply with ok.",
   "ok",
+];
+// Prints the /usage text and writes the cache. No model call, no MCP servers, no transcript.
+const USAGE_ARGV = [
+  "-p",
+  "--strict-mcp-config",
+  "--no-session-persistence",
+  "/usage",
 ];
 // The newest three Codex rollouts of the last 8 days, only their last lines.
 const CODEX = `find "$HOME/.codex/sessions" -name 'rollout-*.jsonl' -mtime -8 -exec ls -t {} + 2>/dev/null | head -3 | while IFS= read -r f; do tail -n 400 "$f" | grep '"token_count"' | tail -n 20; done`;
@@ -66,15 +85,33 @@ export default class UsageMeter extends View {
       this.claude =
         parseClaude(await readTextFile(this.cachePath()).catch(() => null)) ??
         this.claude;
-      this.fable =
-        parseFable(
-          await readTextFile(`${home()}/.claude.json`).catch(() => null),
-        ) ?? this.fable;
+      const fable = await this.readFable();
+      this.fable = fable ?? this.fable;
       const codex = await exec("sh", ["-c", CODEX]).catch(() => null);
       this.codex = parseCodex(codex?.stdout) ?? this.codex;
       cx.notify();
+      await this.maybeUsage(cx, fable?.at);
       await this.maybeProbe(cx, manual);
     });
+  }
+
+  async readFable() {
+    return parseFable(
+      await readTextFile(`${home()}/.claude.json`).catch(() => null),
+    );
+  }
+
+  // ADR 0018: `at` is from this read, so a deleted cache counts as missing at once.
+  async maybeUsage(cx, at) {
+    const now = Date.now(),
+      last = Number(localStorage.getItem("lastUsage")) || 0;
+    if (checking() || !usageDue({ at, last, now })) return;
+    localStorage.setItem("lastUsage", String(now));
+    await exec("claude", USAGE_ARGV, { cwd: home(), timeout: 60000 }).catch(
+      () => null,
+    );
+    this.fable = (await this.readFable()) ?? this.fable;
+    cx.notify();
   }
 
   async maybeProbe(cx, manual) {

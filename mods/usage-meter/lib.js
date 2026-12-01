@@ -49,6 +49,11 @@ export function parseFable(text) {
   }
 }
 
+// ADR 0018. A sign-in deletes Claude Code's /usage cache, and only a usage fetch writes
+// it again. Fetch when the Fable data is missing or over an hour old, once per 30 min.
+export const usageDue = ({ at, last, now }) =>
+  (at == null || now - at > STALE) && now - last >= PROBE_EVERY;
+
 // Codex rollout lines; the newest token_count event that has rate_limits wins.
 export function parseCodex(text) {
   let best = null;

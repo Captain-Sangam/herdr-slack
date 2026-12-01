@@ -9,6 +9,7 @@ import {
   windowName,
   idleSeconds,
   probeDue,
+  usageDue,
   HOUR,
   MINUTE,
 } from "../mods/usage-meter/lib.js";
@@ -134,6 +135,19 @@ test("display: unknown, expired reset, stale age", () => {
 test("idle time from ioreg", () => {
   assert.equal(idleSeconds('    |   "HIDIdleTime" = 49221083000\n'), 49.221083);
   assert.equal(idleSeconds("nothing"), null);
+});
+
+test("Fable /usage refresh: missing or stale, one per 30 min", () => {
+  const old = NOW - 2 * HOUR,
+    fresh = NOW - 10 * MINUTE;
+  assert.equal(usageDue({ at: null, last: 0, now: NOW }), true);
+  assert.equal(usageDue({ at: old, last: 0, now: NOW }), true);
+  assert.equal(usageDue({ at: fresh, last: 0, now: NOW }), false);
+  assert.equal(
+    usageDue({ at: null, last: NOW - 10 * MINUTE, now: NOW }),
+    false,
+  );
+  assert.equal(usageDue({ at: null, last: NOW - 30 * MINUTE, now: NOW }), true);
 });
 
 test("probe: stale and in use, one per 30 min, clicks get the wait", () => {
