@@ -161,9 +161,37 @@ This page tells how to find and fix problems with herdr-slack. Start with the st
 - The meter starts a probe by itself only when the data is older than 60 min. The Mac must also be in use in the last 10 min.
 - A probe that runs for more than 5 min is removed before the next probe.
 - If a manual probe fails, a toast shows the error. Make sure that `claude` starts in a new Herdr terminal.
+- For Fable, a dimmed row or a dash means that Claude Code did not refresh its `/usage` cache recently. Use Claude Code for one turn, or run `/usage` in it. To see the cache:
+
+  ```sh
+  jq '.cachedUsageUtilization | {at: (.fetchedAtMs / 1000 | todate), fable: (.utilization.limits[] | select(.scope.model.display_name == "Fable"))}' ~/.claude.json
+  ```
+
 - For Codex, a dash means that no Codex session log of the last 8 days has a `token_count` event with `rate_limits`. Run one Codex turn.
 
-## 9. The image cache `.slack-cache`
+## 9. The stats bar
+
+| Display        | Meaning                                                           |
+| -------------- | ----------------------------------------------------------------- |
+| `Docker off`   | `docker ps` failed. Docker or its VM (for example Colima) is off. |
+| BURN shows `–` | `ccusage` has not given a good result yet. The card shows why.    |
+
+1. To see what BURN reads, run the same command:
+
+   ```sh
+   npx --yes ccusage@latest daily --since "$(date +%Y%m01)" --json | jq '[.daily[] | {period, totalCost}]'
+   ```
+
+2. To see which containers count as MCP:
+
+   ```sh
+   docker ps --format '{{.Image}} {{.Names}} {{.State}}' | grep -i mcp
+   ```
+
+- A subagent is an agent terminal with a parent. A shell is any live terminal that is not an agent.
+- BURN is at API rates. It is not what a subscription bills.
+
+## 10. The image cache `.slack-cache`
 
 The images are in `~/.config/herdr-app/.slack-cache/` ([architecture](architecture.md#34-image-cache)).
 
@@ -187,7 +215,7 @@ The images are in `~/.config/herdr-app/.slack-cache/` ([architecture](architectu
   - Each poll downloads at most 10 files.
   - A thumbnail needs the `files:read` scope.
 
-## 10. Return to the `main` layout
+## 11. Return to the `main` layout
 
 - Show Herdr's own layout:
 
@@ -201,10 +229,10 @@ The images are in `~/.config/herdr-app/.slack-cache/` ([architecture](architectu
   herdr-app do layout.switch --name main-slack
   ```
 
-- In the `main` layout, the meter, the Slack button and the panel do not run. `"slack"` stays in `workspace.panels`, which does no harm.
+- In the `main` layout, the meter, the Slack button, the panel and the stats bar do not run. `"slack"` stays in `workspace.panels`, which does no harm.
 - If `main-slack.json` is broken, run `./install.sh` to build it again.
 
-## 11. Known limits
+## 12. Known limits
 
 - Each search gets the newest 50 matches each minute. If more than 50 matches arrive in one minute, the panel misses some.
 - A message that you read in Slack clears in the panel within 1 or 2 polls (about 1 to 2 min). With more than 40 read marks that have unread items, it can take longer.

@@ -81,9 +81,9 @@ If your status-line script is a bash script that reads its input with one `jq` c
 The installer does these steps in this order:
 
 1. Makes `~/.cache/herdr-slack`.
-2. Copies `mods/usage-meter` and `mods/slack` to `~/.config/herdr-app/mods/`. Herdr reloads the running copies.
+2. Copies `mods/usage-meter`, `mods/slack` and `mods/stats` to `~/.config/herdr-app/mods/`. Herdr reloads the running copies.
 3. Builds the new layout from `~/.config/herdr-app/layouts/main.json` into a temporary file, with `layout/main-slack.jq`.
-4. Runs `herdr-app check` on both mods.
+4. Runs `herdr-app check` on the three mods.
 5. Moves the temporary file to `~/.config/herdr-app/layouts/main-slack.json`.
 6. Runs `herdr-app do layout.switch --name main-slack`.
 
@@ -99,6 +99,7 @@ Files that herdr-slack writes:
 | ------------------------------------------------------------------------ | --------------------------------------- |
 | `~/.config/herdr-app/mods/usage-meter/`                                  | `install.sh`                            |
 | `~/.config/herdr-app/mods/slack/`                                        | `install.sh`                            |
+| `~/.config/herdr-app/mods/stats/`                                        | `install.sh`                            |
 | `~/.config/herdr-app/layouts/main-slack.json`                            | `install.sh`                            |
 | `~/.config/herdr-app/shared.json`, `slack.*` keys and `workspace.panels` | The `slack` mod, through Herdr          |
 | `~/.config/herdr-app/data/slack/`, `data/usage-meter/`                   | The mods' `localStorage`, through Herdr |
@@ -136,7 +137,7 @@ Files that herdr-slack writes:
 2. Remove the mods, the layout, their stored data and the image cache:
 
    ```sh
-   rm -rf ~/.config/herdr-app/mods/usage-meter ~/.config/herdr-app/mods/slack \
+   rm -rf ~/.config/herdr-app/mods/usage-meter ~/.config/herdr-app/mods/slack ~/.config/herdr-app/mods/stats \
      ~/.config/herdr-app/layouts/main-slack.json \
      ~/.config/herdr-app/data/usage-meter ~/.config/herdr-app/data/slack \
      ~/.config/herdr-app/.slack-cache

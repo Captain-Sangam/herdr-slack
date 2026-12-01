@@ -1,6 +1,6 @@
 # Architecture
 
-herdr-slack adds two mods and one generated layout to Herdr.app on one Mac. The mods run inside Herdr.app as JavaScript. There is no server, daemon or database.
+herdr-slack adds three mods and one generated layout to Herdr.app on one Mac. The mods run inside Herdr.app as JavaScript. There is no server, daemon or database.
 
 - **Status:** as built on `main`, 2026-11-16.
 - **Decisions:** each design choice has an ADR in [`adr/`](README.md#decisions-adr).
@@ -22,13 +22,16 @@ flowchart LR
   U[usage-meter] -->|"reads"| C[Claude usage cache]
   U -->|"reads"| X[Codex session logs]
   U -->|"hc run probe"| HC[herdr-core]
+  ST[stats] -->|"exec"| SYS[sysctl, vm_stat, ps, docker ps]
+  ST -->|"npx"| CC[ccusage]
 ```
 
 | Component                | Source                            | Runs as                                                  | Job                                                                                                                          |
 | ------------------------ | --------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d and Codex use. Starts a Haiku probe when the Claude data is stale.                                |
+| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d, Fable 7d and Codex use. Starts a Haiku probe when the Claude data is stale.                      |
 | `slack` mod, button copy | `mods/slack/`, `role: "button"`   | Block `slack-button` right of Files and Changes          | Polls Slack each minute, publishes the items, draws the button and the unread badge.                                         |
 | `slack` mod, panel copy  | `mods/slack/`, `role: "panel"`    | Block `slack` in the right-hand panel stack `panel-body` | Draws the list, the filters, the conversation view and the composer. Posts replies. Marks read in Slack. Runs Send to agent. |
+| `stats` mod              | `mods/stats/`                     | Block `stats`, a 24 px row above the tab bar             | Shows WORK, MACHINE, MCP and BURN groups with hover cards ([ADR 0017](adr/0017-stats-bar.md)).                               |
 | Layout patch             | `layout/main-slack.jq`            | `jq`, from `install.sh`                                  | Builds `main-slack.json` from Herdr's own `main.json`.                                                                       |
 | Installer                | `install.sh`                      | Shell, by hand                                           | Copies the mods, builds the layout, checks the mods and switches to `main-slack`.                                            |
 | Slack app manifest       | `slack-app-manifest.yaml`         | Pasted into api.slack.com                                | Makes a Slack app with read user scopes, `chat:write`, the `*:write` scopes and no bot user.                                 |
@@ -41,8 +44,8 @@ flowchart LR
 
 `install.sh` runs `layout/main-slack.jq` on `~/.config/herdr-app/layouts/main.json` and writes `layouts/main-slack.json` ([ADR 0001](adr/0001-generate-layout.md)). The patch makes three changes:
 
-1. It adds block `usage` (100 px, `usage-meter`) before `sidebar-footer`, so the meter sits directly above Settings.
-2. It replaces block `tabs` with row `tabs-row`: Herdr's own `tabs` block, then block `slack-button` (104 px, `slack` with `role: "button"`).
+1. It adds block `usage` (140 px, `usage-meter`) before `sidebar-footer`, so the meter sits directly above Settings.
+2. It adds block `stats` (24 px, `stats`) above the tab bar. It replaces block `tabs` with row `tabs-row`: Herdr's own `tabs` block, then block `slack-button` (104 px, `slack` with `role: "button"`).
 3. It adds block `slack` (`slack` with `role: "panel"`) to the stack `panel-body`, next to `files` and `changes`.
 
 - If `main.json` has no node `sidebar-footer`, `tabs` or `panel-body`, `jq` stops with an error and the old `main-slack.json` stays.
@@ -334,9 +337,10 @@ Every failure keeps the last items on screen. The status says why.
 
 ## 4. Usage meter
 
-The meter reads two sources every 60 s and shows each window as percent used and time to reset.
+The meter reads three sources every 60 s and shows each window as percent used and time to reset.
 
 - **Claude:** Claude Code gives its rate limits only to the status-line command. A line in your status-line script writes them to `~/.cache/herdr-slack/claude-usage.json` ([deployment](deployment.md#4-add-the-status-line-snippet)).
+- **Fable:** the `weekly_scoped` Fable entry of Claude Code's cached `/usage` reply in `~/.claude.json` ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)).
 - **Codex:** the newest `token_count` event with `rate_limits` in the three newest Codex session logs of the last 8 days ([ADR 0008](adr/0008-codex-usage-from-logs.md)).
 
 When the Claude data is old, the meter starts a short Haiku session to refresh it ([ADR 0007](adr/0007-haiku-usage-probe.md)). This diagram shows the decision.
@@ -397,6 +401,7 @@ The Slack token is a user token with read scopes, `chat:write` and the `*:write`
 - Downloads of avatars and public media from their own hosts, without the token.
 - Send to agent: the task text goes to the agent, which sends it to its model provider. Claude then reads Slack with its own connector. Another agent gets up to about 20,000 characters of the conversation in the task.
 - The usage probe: a one-word prompt to Claude Haiku.
+- The stats bar: `npx` asks the npm registry for `ccusage@latest` every 10 min. `ccusage` reads the Claude Code and Codex logs on the Mac and sends nothing.
 
 ### 5.4 Trust
 

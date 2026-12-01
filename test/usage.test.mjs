@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   parseClaude,
+  parseFable,
   parseCodex,
   cell,
   span,
@@ -29,6 +30,36 @@ test("Claude cache parses, and a torn read is null", () => {
   assert.equal(parseClaude(good.slice(0, 40)), null);
   assert.equal(parseClaude(""), null);
   assert.equal(parseClaude(JSON.stringify({ at: 1, rate_limits: null })), null);
+});
+
+test("Fable: the weekly_scoped Fable limit of the cached /usage reply", () => {
+  const cfg = (limits) =>
+    JSON.stringify({
+      numStartups: 3,
+      cachedUsageUtilization: {
+        fetchedAtMs: NOW,
+        utilization: { five_hour: { utilization: 8 }, limits },
+      },
+    });
+  const fable = {
+    kind: "weekly_scoped",
+    percent: 97,
+    resets_at: "2027-01-15T08:00:00+00:00",
+    scope: { model: { id: null, display_name: "Fable" }, surface: null },
+  };
+  const f = parseFable(
+    cfg([{ kind: "weekly_all", percent: 92, scope: null }, fable]),
+  );
+  assert.equal(f.at, NOW);
+  assert.deepEqual(f.week, {
+    pct: 97,
+    reset: Date.parse("2027-01-15T08:00:00Z") / 1000,
+    minutes: 10080,
+  });
+  // No Fable entry: a known age and an unknown value, so the row shows a dash.
+  assert.deepEqual(parseFable(cfg([])), { at: NOW, week: null });
+  assert.equal(parseFable(cfg([fable]).slice(0, 60)), null);
+  assert.equal(parseFable(JSON.stringify({ numStartups: 3 })), null);
 });
 
 test("Codex: the newest token_count with rate_limits wins", () => {

@@ -22,6 +22,7 @@ scripts/format.sh --check
 ./install.sh
 herdr-app check ~/.config/herdr-app/mods/slack
 herdr-app check ~/.config/herdr-app/mods/usage-meter
+herdr-app check ~/.config/herdr-app/mods/stats
 herdr-app status | jq '{layout, errors}'
 ```
 
@@ -31,7 +32,7 @@ herdr-app status | jq '{layout, errors}'
 
 ## 3. Unit tests
 
-The pure logic is in `mods/slack/lib.js` and `mods/usage-meter/lib.js`. These files import nothing from Herdr, so Node runs them directly, and the mods import the same files. The tests use invented data only: ids such as `U0ME` and hosts such as `example.slack.com`.
+The pure logic is in `mods/slack/lib.js`, `mods/usage-meter/lib.js` and `mods/stats/lib.js`. These files import nothing from Herdr, so Node runs them directly, and the mods import the same files. The tests use invented data only: ids such as `U0ME` and hosts such as `example.slack.com`.
 
 | File                  | Area           | What the tests prove                                                                                                                                                                                                                                                                                                                 |
 | --------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -73,7 +74,8 @@ Do these checks in a real Herdr window, with the Slack app and the token in plac
 | Area              | Check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Layout            | The meter is directly above Settings. The Slack button is right of Changes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Meter             | Claude 5h, Claude 7d and Codex each show a percent and a reset time. After a Claude turn, the values match the status line within 60 s.                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Stats bar         | WORK, MACHINE, MCP and BURN show on one line above the tab bar, on the right. The counts match `hc ls`. CPU and RAM are near Activity Monitor. MCP matches `docker ps`. BURN matches `monthly_costs` for the month. Each group shows its card on hover.                                                                                                                                                                                                                                                                                                                             |
+| Meter             | Claude 5h, Claude 7d, Fable 7d and Codex each show a percent and a reset time. The rows have equal space above, between and below them. After a Claude turn, the values match the status line within 60 s.                                                                                                                                                                                                                                                                                                                                                                          |
 | Rail              | With the sidebar narrower than 160 px, the meter shows only the percentages.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Probe             | With the cache's `at` set back more than 60 min and the Mac in use, one probe runs and the file updates. Then `hc ls` shows no `herdr-usage-probe`. A click inside 30 min shows the wait.                                                                                                                                                                                                                                                                                                                                                                                           |
 | Button            | The badge shows the unread count. A click opens and closes the panel. Each space keeps its own panel choice.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -111,19 +113,21 @@ The repo is public. The images in `docs/assets/` must never show real Slack cont
 
 ### `preview.png` for herdr.dev
 
-`preview.png` at the repo root is the picture on herdr.dev and at the top of the README. It is 2400 x 1500 px. It is not a screenshot. It shows a mockup of the `main-slack` window at 1.4 times the UI scale, with rounded corners and a soft shadow, on a dark gradient.
+`preview.png` at the repo root is the picture on herdr.dev and at the top of the README. It is 2400 x 1500 px. It is not a screenshot. It shows a mockup of the `main-slack` window (1540 x 884) at 1.4 times the UI scale, with rounded corners and a soft shadow, on a dark gradient.
 
 - **Real renders of the mods**, from invented data:
   - `preview-panel.png`: the conversation view of a thread, 368 x 774 px, with an image, reactions, a file and a typed draft in the composer. Make it with the scratch-copy method above, with an overlay of that size. Put the draft in the composer and set the composer's focus look.
-  - `usage-meter.png` and `button.png`.
+  - `usage-meter.png` (268 x 140 px, four rows) and `button.png`.
+  - `stats-strip.png` (1271 x 24 px) and `stats-card.png` (the MACHINE card, 352 px wide). Make them with a scratch copy of `mods/stats` that gets invented data in `init` and stubs `spaces`, `agents` and `terminals` in its own module. In the card copy, give the strip's hover cards an empty `content`: one element can have only one parent.
 - **Drawn by the script**, with invented names and text:
   - the sidebar, with spaces and agents (working, done and idle)
+  - the MACHINE card's shadow and rounded corners: the script pastes `stats-card.png` under the MACHINE group
   - the tab bar and the status bar
   - two agent panes: a Claude Code session that Send to agent started, and a Codex test run.
 - **Colours:** from the screens (`panel.png` included) and from Herdr's default theme.
-- **Labels:** three small pills in the margin point at Send to agent, the usage meter and the composer. `--no-labels` leaves them out.
+- **Labels:** four small pills in the margin point at Send to agent, the stats strip, the usage meter and the composer. Each line and its dot touch no text. `--no-labels` leaves them out.
 
-1. Make the screens in `docs/assets/screens/` again first, if the mods changed.
+1. Make the screens in `docs/assets/screens/` again first, if the mods changed. Render on a Retina screen: the screens are 2x.
 2. Run the script. It needs macOS for the system fonts:
 
    ```sh

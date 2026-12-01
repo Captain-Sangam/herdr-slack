@@ -12,7 +12,7 @@ Include:
 
 ## Scope
 
-- **In scope:** the `slack` and `usage-meter` mods, `install.sh`, the layout patch and the Slack app manifest.
+- **In scope:** the `slack`, `usage-meter` and `stats` mods, `install.sh`, the layout patch and the Slack app manifest.
 - **Out of scope:** Herdr.app, `hc`, Slack, Claude Code and Codex. Report those to their makers.
 - Processes that run as the same macOS user are trusted. They can read Herdr's files and ask the Keychain for the token.
 
