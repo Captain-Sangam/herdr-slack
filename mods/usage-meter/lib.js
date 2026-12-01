@@ -29,6 +29,26 @@ export function parseClaude(text) {
   }
 }
 
+// ~/.claude.json keeps Claude Code's last /usage reply in cachedUsageUtilization.
+// Fable's own weekly limit is the "weekly_scoped" entry of `limits` whose model is Fable.
+// The status line does not carry it. A torn read returns null.
+export function parseFable(text) {
+  try {
+    const u = JSON.parse(text)?.cachedUsageUtilization;
+    if (!Number.isFinite(u?.fetchedAtMs)) return null;
+    const l = u.utilization?.limits?.find(
+      (l) =>
+        l?.kind === "weekly_scoped" && l.scope?.model?.display_name === "Fable",
+    );
+    return {
+      at: u.fetchedAtMs,
+      week: l ? win(l.percent, Date.parse(l.resets_at) / 1000, 10080) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Codex rollout lines; the newest token_count event that has rate_limits wins.
 export function parseCodex(text) {
   let best = null;

@@ -11,13 +11,13 @@ This page lists the outside facts that the code depends on. They come from Herdr
 
 The mods import these names. The installed guide `~/.config/herdr-app/AGENTS.md` and the `.d.ts` files next to it describe them.
 
-| Module      | Names                                                                                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gpui-kit`  | `View`, `div`, `svg`, `image`                                                                                                                              |
-| `gpui-base` | `h_flex`, `v_flex`, `InputState`, `Input`, `TextareaState`, `Textarea`, `Scrollbar`, `ScrollHandle`, `TextView`                                            |
-| `herdr`     | `exec`, `hc`, `home`, `appHome`, `readTextFile`, `theme`, `layout`, `notify`, `run`, `props`, `shared`, `setShared`, `spaces`, `knownAgents`, `pickFolder` |
-| Built-ins   | `fetch`, `localStorage`, `console.log`                                                                                                                     |
-| `cx`        | `cx.timer.every`, `cx.timer.after`, `cx.spawn`, `cx.sleep`, `cx.notify`, `cx.focus_handle`, `cx.stop_propagation`, `cx.bind_keys`                          |
+| Module      | Names                                                                                                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gpui-kit`  | `View`, `div`, `svg`, `image`, `PathBuilder`                                                                                                                                      |
+| `gpui-base` | `h_flex`, `v_flex`, `InputState`, `Input`, `TextareaState`, `Textarea`, `Scrollbar`, `ScrollHandle`, `TextView`, `HoverCard`                                                      |
+| `herdr`     | `exec`, `hc`, `home`, `appHome`, `readTextFile`, `theme`, `layout`, `notify`, `run`, `props`, `shared`, `setShared`, `spaces`, `agents`, `terminals`, `knownAgents`, `pickFolder` |
+| Built-ins   | `fetch`, `localStorage`, `console.log`, `window.paint_path`                                                                                                                       |
+| `cx`        | `cx.timer.every`, `cx.timer.after`, `cx.spawn`, `cx.sleep`, `cx.notify`, `cx.focus_handle`, `cx.stop_propagation`, `cx.bind_keys`                                                 |
 
 Facts that the design relies on:
 
@@ -35,6 +35,10 @@ Facts that the design relies on:
 - `knownAgents()` gives the agents of the + menu: `key`, `name`, `icon`, `tint`, `run` (the argv) and `installed`. Codex's `run` is `codex --no-daemon`. It checks at most once a minute and rejects when the check fails.
 - `image()` reads paths relative to `~/.config/herdr-app`. A save of a file under `mods/` reloads the mod.
 - `TextView.markdown(id, text)` draws CommonMark, with strike (`~~`). `on_link_click` replaces its own link handler.
+- `spaces()`, `agents()` and `terminals()` are live: a change draws the mod again. `terminals()` has `state`, `parent` and `program.agent` for each terminal. `agents()` has `status` and `program.name`.
+- `HoverCard.new(id).trigger(el).content(card)` opens the card when the pointer rests on the trigger. The JS has no open state.
+- `window.paint_path(PathBuilder.stroke(w)…arc_to(…).build(), color)` draws the stats rings. Path coordinates are px in the element's bounds.
+- The mod runtime has no `Intl`, so `toLocaleString` options do nothing. `money()` puts in the commas itself.
 - Herdr's default UI font draws no bold and no italic, also through `font_weight` and `italic()`. The font family `.SystemUIFont` draws both, so the view sets it on its `TextView`.
 
 ### 1.2 Layout ids
@@ -46,6 +50,7 @@ Facts that the design relies on:
 | `panel-body`     | `layout/main-slack.jq`, button copy | The Slack panel goes into this stack. `active` tells which child shows. |
 | `panel`          | Button copy                         | `hidden` tells if the panel column shows.                               |
 | `sidebar`        | Usage meter                         | `size.px` under 160 means the narrow rail form.                         |
+| `stats`          | `layout/main-slack.jq`              | The stats strip, a 24 px row before `tabs-row`.                         |
 
 ### 1.3 Commands
 
@@ -78,13 +83,17 @@ The usage meter runs these for the probe:
 
 ### 1.5 macOS programs
 
-| Program                                                        | Used for                                                        |
-| -------------------------------------------------------------- | --------------------------------------------------------------- |
-| `security`                                                     | Reads the token from the Keychain.                              |
-| `curl`                                                         | Downloads images. Gets the token on stdin for Slack files.      |
-| `ioreg`                                                        | `HIDIdleTime`: how long since the last keyboard or mouse input. |
-| `open`                                                         | Opens a permalink in Slack.                                     |
-| `sh`, `find`, `ls`, `tail`, `grep`, `sed`, `mkdir`, `mv`, `rm` | The Codex read and the image cache.                             |
+| Program                                                                | Used for                                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `security`                                                             | Reads the token from the Keychain.                                       |
+| `curl`                                                                 | Downloads images. Gets the token on stdin for Slack files.               |
+| `ioreg`                                                                | `HIDIdleTime`: how long since the last keyboard or mouse input.          |
+| `open`                                                                 | Opens a permalink in Slack.                                              |
+| `sh`, `find`, `ls`, `tail`, `grep`, `sed`, `mkdir`, `mv`, `rm`         | The Codex read and the image cache.                                      |
+| `sysctl -n hw.ncpu hw.memsize`, `vm_stat`, `ps -A -o %cpu=,rss=,comm=` | The stats CPU, RAM and top programs, every 10 s.                         |
+| `docker ps --format '{{json .}}'`                                      | The stats bar's MCP containers, every 30 s.                              |
+| `docker stats --no-stream --format '{{json .}}'`                       | CPU (`CPUPerc`) and RAM (`MemUsage`) of each container, matched by `ID`. |
+| `npx --yes ccusage@latest daily --since YYYYMM01 --json`               | The stats bar's BURN, every 10 min.                                      |
 
 ## 2. Slack Web API
 
@@ -194,7 +203,37 @@ claude --model claude-haiku-5-5 --strict-mcp-config --disable-slash-commands \
   --tools "" --system-prompt "Reply with ok." "ok"
 ```
 
-## 4. Codex session logs
+### 3.1 Cached `/usage` reply
+
+Claude Code keeps its last `/usage` reply in `~/.claude.json`. The Fable row reads only these fields ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)):
+
+| Field                                                                  | Meaning                                   |
+| ---------------------------------------------------------------------- | ----------------------------------------- |
+| `cachedUsageUtilization.fetchedAtMs`                                   | Time of the reply, in Unix milliseconds.  |
+| `cachedUsageUtilization.utilization.limits[].kind`                     | `weekly_scoped` for a limit of one model. |
+| `cachedUsageUtilization.utilization.limits[].scope.model.display_name` | `Fable` for the Fable limit.              |
+| `cachedUsageUtilization.utilization.limits[].percent`                  | Percent of the limit used.                |
+| `cachedUsageUtilization.utilization.limits[].resets_at`                | Reset time, as an ISO 8601 string.        |
+
+- With no numeric `fetchedAtMs`, the meter keeps its last good value.
+- With no Fable entry, the row shows a dash.
+
+## 4. ccusage
+
+The stats bar reads these fields of `ccusage daily --json`:
+
+| Field                                 | Meaning                                       |
+| ------------------------------------- | --------------------------------------------- |
+| `daily[].period`                      | The local date, `YYYY-MM-DD`.                 |
+| `daily[].totalCost`                   | The day's cost at API rates, in USD.          |
+| `daily[].inputTokens`, `outputTokens` | The day's tokens, without cache tokens.       |
+| `daily[].modelBreakdowns[].modelName` | `claude-*` counts as Claude, others as Codex. |
+| `daily[].modelBreakdowns[].cost`      | That model's cost for the day.                |
+
+- `ccusage` reads the Claude Code and Codex logs on the Mac. It sends nothing.
+- A run takes some seconds. The bar keeps the last good value while it runs and after a failure.
+
+## 5. Codex session logs
 
 Codex writes its session logs to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl`, one JSON object per line. The meter reads these fields:
 

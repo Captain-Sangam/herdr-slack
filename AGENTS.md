@@ -1,8 +1,9 @@
 # AGENTS.md
 
-herdr-slack adds two mods and a generated layout to Herdr.app on macOS:
+herdr-slack adds three mods and a generated layout to Herdr.app on macOS:
 
-- `mods/usage-meter/`: Claude 5-hour and 7-day use and Codex 7-day use, above Settings in the sidebar.
+- `mods/usage-meter/`: Claude 5-hour, Claude 7-day, Fable 7-day and Codex 7-day use, above Settings in the sidebar.
+- `mods/stats/`: a thin stats strip above the tab bar: spaces, agents, subagents, shells, CPU, RAM, MCP containers and the month's cost ([ADR 0017](docs/adr/0017-stats-bar.md)).
 - `mods/slack/`: a Slack button in the tab bar and a Slack panel. The panel lists DMs, group DMs and mentions, has a conversation view with a reply composer, marks read in Slack under a switch, and has Send to agent.
 - `install.sh` and `layout/main-slack.jq`: build `~/.config/herdr-app/layouts/main-slack.json` from Herdr's own `main.json`.
 
@@ -29,12 +30,12 @@ The code is plain JavaScript (gpui-kit mods), shell, jq, YAML and JSON. The pure
 | Check the format                 | `scripts/format.sh --check`                                                                                                               |
 | Format files                     | `scripts/format.sh [PATH...]`                                                                                                             |
 | Install the mods and the layout  | `./install.sh`                                                                                                                            |
-| Check a mod                      | `herdr-app check ~/.config/herdr-app/mods/slack` (also `mods/usage-meter`)                                                                |
+| Check a mod                      | `herdr-app check ~/.config/herdr-app/mods/slack` (also `mods/usage-meter`, `mods/stats`)                                                  |
 | Show the window's errors         | `herdr-app status`                                                                                                                        |
 | Make `mods/slack/emoji.js` again | `node scripts/gen-emoji.mjs`                                                                                                              |
 | Refresh the layout snapshot      | `jq -f layout/main-slack.jq ~/.config/herdr-app/layouts/main.json > layouts/main-slack.json && scripts/format.sh layouts/main-slack.json` |
 
-- Before each commit, run `npm test`, `scripts/format.sh --check`, `./install.sh`, both `herdr-app check` commands and `herdr-app status`. The status must show `"errors": []`.
+- Before each commit, run `npm test`, `scripts/format.sh --check`, `./install.sh`, the three `herdr-app check` commands and `herdr-app status`. The status must show `"errors": []`.
 - Turn on the pre-commit hook once per clone: `git config core.hooksPath .githooks`.
 - CI runs the format check and `npm test`. It cannot run `herdr-app check`.
 

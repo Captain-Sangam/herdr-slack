@@ -4,7 +4,7 @@
 
 <p align="center"><img src="preview.png" alt="The main-slack window: a Slack thread with a reply draft in the panel, a Claude Code agent that reads the thread, a Codex test run, and the usage meter"></p>
 
-Slack for Herdr (repo `herdr-slack`) adds two mods to Herdr.app on macOS. One is a usage meter for Claude and Codex. The other is a Slack panel for your DMs and mentions, where you can read a conversation and reply. One click sends a Slack message to a Claude Code agent.
+Slack for Herdr (repo `herdr-slack`) adds three mods to Herdr.app on macOS. One is a usage meter for Claude and Codex. One is a stats bar for your agents, your Mac, MCP containers and the month's cost. The third is a Slack panel for your DMs and mentions, where you can read a conversation and reply. One click sends a Slack message to a Claude Code agent.
 
 Slack for Herdr is an independent project. It is not made by, or affiliated with, the makers of Herdr or Slack.
 
@@ -32,6 +32,7 @@ The screens show invented people, channels and numbers. They come from the real 
   - Claude numbers come from Claude Code's status line.
   - When the Claude numbers are more than an hour old and you use the Mac, a hidden one-word Claude Haiku session refreshes them. A click on the meter does the same. There is at most one refresh in 30 min.
   - Codex numbers come from Codex's own session logs.
+- **Stats strip** (`mods/stats`), one thin line above the tab bar, on the right: WORK (spaces, agents, subagents, shells), MACHINE (CPU and RAM rings), MCP (Docker containers) and BURN (this month's cost from `ccusage`). Each group has a hover card with details.
 - **Slack button** (`mods/slack`), right of Files and Changes in the tab bar, with an unread count. It opens and closes the Slack panel.
 - **Slack panel**, in the right-hand panel stack:
   - Your DMs, group DMs and mentions, one row for each conversation or thread, with photos and unread counts.
