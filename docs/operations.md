@@ -161,7 +161,7 @@ This page tells how to find and fix problems with herdr-slack. Start with the st
 - The meter starts a probe by itself only when the data is older than 60 min. The Mac must also be in use in the last 10 min.
 - A probe that runs for more than 5 min is removed before the next probe.
 - If a manual probe fails, a toast shows the error. Make sure that `claude` starts in a new Herdr terminal.
-- For Fable, a dimmed row or a dash means that Claude Code did not refresh its `/usage` cache recently. Use Claude Code for one turn, or run `/usage` in it. To see the cache:
+- For Fable, a dimmed row or a dash means that Claude Code has no recent `/usage` cache. A sign-in or a logout in Claude Code deletes it. The meter runs `claude -p /usage` to write it again, at most once in 30 min ([ADR 0018](adr/0018-fable-usage-refresh.md)). If the row stays dimmed, run the same command in a terminal and look at its output. Make sure that `claude` is on the `PATH`. To see the cache:
 
   ```sh
   jq '.cachedUsageUtilization | {at: (.fetchedAtMs / 1000 | todate), fable: (.utilization.limits[] | select(.scope.model.display_name == "Fable"))}' ~/.claude.json

@@ -22,20 +22,21 @@ flowchart LR
   U[usage-meter] -->|"reads"| C[Claude usage cache]
   U -->|"reads"| X[Codex session logs]
   U -->|"hc run probe"| HC[herdr-core]
+  U -->|"claude -p /usage"| CJ[Claude Code config]
   ST[stats] -->|"exec"| SYS[sysctl, vm_stat, ps, docker ps]
   ST -->|"npx"| CC[ccusage]
 ```
 
-| Component                | Source                            | Runs as                                                  | Job                                                                                                                          |
-| ------------------------ | --------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d, Fable 7d and Codex use. Starts a Haiku probe when the Claude data is stale.                      |
-| `slack` mod, button copy | `mods/slack/`, `role: "button"`   | Block `slack-button` right of Files and Changes          | Polls Slack each minute, publishes the items, draws the button and the unread badge.                                         |
-| `slack` mod, panel copy  | `mods/slack/`, `role: "panel"`    | Block `slack` in the right-hand panel stack `panel-body` | Draws the list, the filters, the conversation view and the composer. Posts replies. Marks read in Slack. Runs Send to agent. |
-| `stats` mod              | `mods/stats/`                     | Block `stats`, a 24 px row above the tab bar             | Shows WORK, MACHINE, MCP and BURN groups with hover cards ([ADR 0017](adr/0017-stats-bar.md)).                               |
-| Layout patch             | `layout/main-slack.jq`            | `jq`, from `install.sh`                                  | Builds `main-slack.json` from Herdr's own `main.json`.                                                                       |
-| Installer                | `install.sh`                      | Shell, by hand                                           | Copies the mods, builds the layout, checks the mods and switches to `main-slack`.                                            |
-| Slack app manifest       | `slack-app-manifest.yaml`         | Pasted into api.slack.com                                | Makes a Slack app with read user scopes, `chat:write`, the `*:write` scopes and no bot user.                                 |
-| Emoji map                | `mods/slack/emoji.js` (generated) | Built by `scripts/gen-emoji.mjs`                         | Maps Slack `:short_name:` codes to Unicode.                                                                                  |
+| Component                | Source                            | Runs as                                                  | Job                                                                                                                                                    |
+| ------------------------ | --------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d, Fable 7d and Codex use. Starts a Haiku probe when the Claude data is stale, and `claude -p /usage` when the Fable data is. |
+| `slack` mod, button copy | `mods/slack/`, `role: "button"`   | Block `slack-button` right of Files and Changes          | Polls Slack each minute, publishes the items, draws the button and the unread badge.                                                                   |
+| `slack` mod, panel copy  | `mods/slack/`, `role: "panel"`    | Block `slack` in the right-hand panel stack `panel-body` | Draws the list, the filters, the conversation view and the composer. Posts replies. Marks read in Slack. Runs Send to agent.                           |
+| `stats` mod              | `mods/stats/`                     | Block `stats`, a 24 px row above the tab bar             | Shows WORK, MACHINE, MCP and BURN groups with hover cards ([ADR 0017](adr/0017-stats-bar.md)).                                                         |
+| Layout patch             | `layout/main-slack.jq`            | `jq`, from `install.sh`                                  | Builds `main-slack.json` from Herdr's own `main.json`.                                                                                                 |
+| Installer                | `install.sh`                      | Shell, by hand                                           | Copies the mods, builds the layout, checks the mods and switches to `main-slack`.                                                                      |
+| Slack app manifest       | `slack-app-manifest.yaml`         | Pasted into api.slack.com                                | Makes a Slack app with read user scopes, `chat:write`, the `*:write` scopes and no bot user.                                                           |
+| Emoji map                | `mods/slack/emoji.js` (generated) | Built by `scripts/gen-emoji.mjs`                         | Maps Slack `:short_name:` codes to Unicode.                                                                                                            |
 
 - Both copies of the `slack` mod run the same `main.js`. The `role` prop picks the job.
 - Pure logic is in `lib.js` in each mod. It imports nothing from Herdr, so `node --test` runs it ([testing](testing.md)).
@@ -144,6 +145,7 @@ Each mod copy has its own `localStorage`. Herdr keeps it under `~/.config/herdr-
 | Panel       | `channels`   | The same shape, for channels named in the conversation view. |
 | Panel       | `unreadOnly` | `"1"` when the Unread toggle is on.                          |
 | Usage meter | `lastProbe`  | The time of the last probe, in ms.                           |
+| Usage meter | `lastUsage`  | The time of the last `claude -p /usage` run, in ms.          |
 
 ### 3.4 Image cache
 
@@ -340,7 +342,7 @@ Every failure keeps the last items on screen. The status says why.
 The meter reads three sources every 60 s and shows each window as percent used and time to reset.
 
 - **Claude:** Claude Code gives its rate limits only to the status-line command. A line in your status-line script writes them to `~/.cache/herdr-slack/claude-usage.json` ([deployment](deployment.md#4-add-the-status-line-snippet)).
-- **Fable:** the `weekly_scoped` Fable entry of Claude Code's cached `/usage` reply in `~/.claude.json` ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)).
+- **Fable:** the `weekly_scoped` Fable entry of Claude Code's cached `/usage` reply in `~/.claude.json` ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)). A sign-in deletes that cache. When it is missing or older than 60 min, the meter runs `claude -p --strict-mcp-config --no-session-persistence /usage` to write it again, at most once in 30 min. This sends no prompt to a model ([ADR 0018](adr/0018-fable-usage-refresh.md)).
 - **Codex:** the newest `token_count` event with `rate_limits` in the three newest Codex session logs of the last 8 days ([ADR 0008](adr/0008-codex-usage-from-logs.md)).
 
 When the Claude data is old, the meter starts a short Haiku session to refresh it ([ADR 0007](adr/0007-haiku-usage-probe.md)). This diagram shows the decision.
@@ -401,6 +403,7 @@ The Slack token is a user token with read scopes, `chat:write` and the `*:write`
 - Downloads of avatars and public media from their own hosts, without the token.
 - Send to agent: the task text goes to the agent, which sends it to its model provider. Claude then reads Slack with its own connector. Another agent gets up to about 20,000 characters of the conversation in the task.
 - The usage probe: a one-word prompt to Claude Haiku.
+- The Fable refresh: `claude -p /usage` asks Anthropic for the usage numbers. It sends no prompt.
 - The stats bar: `npx` asks the npm registry for `ccusage@latest` every 10 min. `ccusage` reads the Claude Code and Codex logs on the Mac and sends nothing.
 
 ### 5.4 Trust
