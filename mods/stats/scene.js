@@ -60,19 +60,24 @@ export default class Scene extends View {
     this.tick = 0;
     this.scroll = 0;
     this.mode = "sleep";
+    this.start = 0; // the tick of the last change of mode
     this.frames = { run: [], howl: [], sleep: [] };
     this.layers = {};
     cx.timer.every(1000 / FPS, (cx) => {
       this.tick++;
       if (this.mode === "run") this.scroll += SPEED / FPS;
       // Sleep moves slowly: 10 frames a second are enough, at a third of the cost.
-      if (this.mode !== "sleep" || this.tick % 3 === 0) cx.notify();
+      if (this.mode !== "sleep" || (this.tick - this.start) % 3 === 0)
+        cx.notify();
     });
   }
 
   // The wolf and its shadow for this frame, built once for each frame of each loop.
+  // A loop starts at its first frame when the mode changes, so a howl starts with
+  // the head down.
   wolfFrame(mode) {
-    const k = mode === "run" ? this.tick % RUN_FRAMES : this.tick % LOOP;
+    const n = this.tick - this.start,
+      k = mode === "run" ? n % RUN_FRAMES : n % LOOP;
     const t = mode === "run" ? k / RUN_FRAMES : k / FPS;
     return (this.frames[mode][k] ??= {
       wolf: wolf(mode, t),
@@ -99,7 +104,11 @@ export default class Scene extends View {
     const W = this.w,
       H = this.h,
       layers = [];
-    this.mode = wolfMode(agents());
+    const mode = wolfMode(agents());
+    if (mode !== this.mode) {
+      this.mode = mode;
+      this.start = this.tick;
+    }
     if (W > 0) {
       this.stars ??= {};
       if (this.stars.w !== W) this.stars = { w: W, list: starField(W, H) };
