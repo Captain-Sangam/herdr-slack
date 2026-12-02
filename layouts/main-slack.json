@@ -94,7 +94,7 @@
           "id": "stats",
           "type": "block",
           "size": {
-            "px": 24
+            "px": 42
           },
           "resizable": false,
           "window_drag": true,

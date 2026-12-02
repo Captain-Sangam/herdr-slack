@@ -221,3 +221,65 @@ export function arc(pct, c, r) {
   const a = p * 2 * Math.PI;
   return [{ to: [c + r * Math.sin(a), c - r * Math.cos(a)], large: p > 0.5 }];
 }
+
+// SCENE: the landscape left of the groups (ADR 0018).
+// The sky at each hour: [hour, top color, bottom color]. Between two keys the colors mix.
+const SKY = [
+  [0, "#060a1a", "#141d38"],
+  [5, "#0d1230", "#2a2748"],
+  [6.5, "#2c2b52", "#d9825b"],
+  [8, "#2a5d93", "#8cbbe0"],
+  [12, "#2a5d93", "#79acd6"],
+  [17, "#2f5f96", "#9fc0d8"],
+  [18.5, "#251c40", "#b9506a"],
+  [20, "#0b1029", "#1c2346"],
+  [24, "#060a1a", "#141d38"],
+];
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const hour24 = (h) => ((h % 24) + 24) % 24;
+
+// Two #rrggbb colors mixed: f = 0 is a, f = 1 is b.
+export const mix = (a, b, f) =>
+  "#" +
+  rgb(a)
+    .map((v, i) =>
+      Math.round(v + (rgb(b)[i] - v) * f)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+
+export function sky(hour) {
+  const h = hour24(hour);
+  const i = SKY.findIndex(([k]) => k >= h);
+  if (i <= 0) return [SKY[0][1], SKY[0][2]];
+  const [h0, t0, b0] = SKY[i - 1];
+  const [h1, t1, b1] = SKY[i];
+  const f = (h - h0) / (h1 - h0);
+  return [mix(t0, t1, f), mix(b0, b1, f)];
+}
+
+// 1 at night, 0 in the day, a ramp at dawn and at dusk.
+export function night(hour) {
+  const h = hour24(hour);
+  if (h < 5 || h >= 20) return 1;
+  if (h < 6.5) return (6.5 - h) / 1.5;
+  return h < 18.5 ? 0 : (h - 18.5) / 1.5;
+}
+
+// The sun from 6:00 to 18:30, the moon for the rest. f is how far along its arc, 0 to 1.
+export function orb(hour) {
+  const h = hour24(hour);
+  const sun = h >= 6 && h <= 18.5;
+  return {
+    sun,
+    f: sun ? (h - 6) / 12.5 : ((h < 6 ? h + 24 : h) - 18.5) / 11.5,
+  };
+}
+
+// The wolf runs while an agent works, howls when one is done or blocked, else sleeps.
+export function wolfMode(agents) {
+  const s = new Set((agents ?? []).map((a) => a.status));
+  if (s.has("working")) return "run";
+  return s.has("done") || s.has("blocked") ? "howl" : "sleep";
+}

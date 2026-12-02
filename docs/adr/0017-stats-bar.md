@@ -1,6 +1,6 @@
 # ADR 0017: A thin stats strip above the tab bar
 
-- **Status:** Accepted, 2026-12-01.
+- **Status:** Accepted, 2026-12-01. Changed 2026-12-02: 42 px high with 12 px text, as the tab bar, and the groups packed on the right.
 
 ## Context
 
@@ -12,7 +12,7 @@
 
 ## Decision
 
-- A new mod `stats` in block `stats`: a 24 px row above `tabs-row`, full width, with the groups on the right.
+- A new mod `stats` in block `stats`: a 42 px row above `tabs-row`, full width, with the groups packed on the right. The height, the 12 px text (labels too), the 14 px icons and the 26 px hover shape match the tab bar.
 - Four groups on one line, each a small label then its values, with a `HoverCard` for details:
 
 | Group   | Values                                  | Source                                                                                                    | Refresh |
@@ -39,7 +39,7 @@
 
 ## Consequences
 
-- The window has 24 px less height for terminals. The tab bar keeps its full width.
+- The window has 42 px less height for terminals. The tab bar keeps its full width.
 - BURN needs Node and the npm registry. When `npx` fails, the bar keeps the last value and the card shows the error.
 - MCP shows "Docker off" when `docker ps` fails. When `docker stats` fails, the card shows the containers without CPU and RAM.
 - `docker stats --no-stream` takes about 2 s every 30 s.

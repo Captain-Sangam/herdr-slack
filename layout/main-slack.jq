@@ -9,7 +9,7 @@ def need($id): if any(.. | objects; .id == $id) then . else error("main.json has
 def usage: { id: "usage", type: "block", size: { px: 140 }, content: { mod: "usage-meter" } };
 def slack_button: { id: "slack-button", type: "block", size: { px: 104 }, window_drag: true,
                     content: { mod: "slack", props: { role: "button" } } };
-def stats: { id: "stats", type: "block", size: { px: 24 }, resizable: false, window_drag: true, content: { mod: "stats" } };
+def stats: { id: "stats", type: "block", size: { px: 42 }, resizable: false, window_drag: true, content: { mod: "stats" } };
 def slack_panel: { id: "slack", type: "block", content: { mod: "slack", props: { role: "panel" } } };
 
 need("sidebar-footer") | need("tabs") | need("panel-body")

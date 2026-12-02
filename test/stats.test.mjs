@@ -14,7 +14,13 @@ import {
   gb,
   count,
   arc,
+  mix,
+  sky,
+  night,
+  orb,
+  wolfMode,
 } from "../mods/stats/lib.js";
+import { wolf, ik, LAYERS, RUN_FRAMES } from "../mods/stats/art.js";
 
 test("work: agents, subagents, shells and status counts", () => {
   const claude = { agent: true, shell: false, name: "Claude Code" };
@@ -201,4 +207,46 @@ test("formats and ring arcs", () => {
   );
   assert.equal(half.large, false);
   assert.equal(arc(75, 8, 6)[0].large, true);
+});
+
+test("scene: sky colors, night, sun and moon, wolf mode", () => {
+  assert.equal(mix("#000000", "#ffffff", 0.5), "#808080");
+  assert.deepEqual(sky(12), ["#2a5d93", "#79acd6"]);
+  assert.deepEqual(sky(24), sky(0));
+  assert.equal(night(2), 1);
+  assert.equal(night(12), 0);
+  assert.equal(night(19.25), 0.5);
+  assert.deepEqual(orb(6), { sun: true, f: 0 });
+  assert.equal(orb(12.25).f, 0.5);
+  assert.deepEqual(orb(0.25), { sun: false, f: 0.5 });
+  assert.equal(wolfMode([{ status: "idle" }, { status: "working" }]), "run");
+  assert.equal(wolfMode([{ status: "idle" }, { status: "done" }]), "howl");
+  assert.equal(wolfMode([{ status: "idle" }]), "sleep");
+  assert.equal(wolfMode(undefined), "sleep");
+});
+
+test("art: the wolf fits in the 42 px strip in every pose, and IK keeps bone lengths", () => {
+  const frames = [
+    ...Array.from({ length: RUN_FRAMES }, (_, i) => ["run", i / RUN_FRAMES]),
+    ...[0, 0.5, 1, 2, 3, 3.5].flatMap((t) => [
+      ["howl", t],
+      ["sleep", t],
+    ]),
+  ];
+  for (const [pose, t] of frames) {
+    const shapes = wolf(pose, t).filter((s) => !s.part);
+    const top = Math.min(...shapes.map((s) => s.box[1]));
+    assert.ok(top >= -35, `${pose} ${t}: top ${top}`);
+    for (const s of shapes)
+      for (const c of s.cmds)
+        assert.ok(c.slice(1).every(Number.isFinite), pose);
+  }
+  const [joint, end] = ik([0, 0], [3, 10], 7, 7, 1);
+  assert.ok(Math.abs(Math.hypot(...joint) - 7) < 1e-9);
+  assert.ok(
+    Math.abs(Math.hypot(end[0] - joint[0], end[1] - joint[1]) - 7) < 1e-9,
+  );
+  assert.ok(joint[0] < 0, "bend +1 puts the joint behind");
+  for (const name of Object.keys(LAYERS))
+    assert.ok(LAYERS[name](1234, 2400, 42), name);
 });

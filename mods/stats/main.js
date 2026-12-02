@@ -1,11 +1,12 @@
 // The stats strip: one thin line above the tab bar, the full width of it. WORK, MACHINE,
-// MCP and BURN groups in equal columns, each a label and its values on one line, each
+// MCP and BURN groups packed on the right, each a label and its values on one line, each
 // with a hover card. Spaces, agents and terminals are live from Herdr. The rest
 // is polled from init (render cannot start tasks):
 // - MACHINE every 10 s: sysctl, vm_stat and ps.
 // - MCP every 30 s: running Docker containers with "mcp" in the image or name.
 // - BURN every 10 min: `npx ccusage@latest daily` for this month, as the user's
 //   monthly_costs shell function runs it.
+// The wolf landscape of `scene.js` fills the empty left part (ADR 0018).
 
 import { View, div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex, HoverCard } from "gpui-base";
@@ -24,6 +25,7 @@ import {
   count,
   arc,
 } from "./lib.js";
+import Scene from "./scene.js";
 
 // Bright on purpose, the same in every theme, so the two agents stand apart at a glance.
 const CLAUDE = "#ff7a3d";
@@ -59,6 +61,7 @@ export default class Stats extends View {
     this.burnAt = null;
     this.burnError = null;
     this.burnBusy = false;
+    this.scene = cx.new(Scene);
     this.pollMachine(cx);
     this.pollMcp(cx);
     this.pollBurn(cx);
@@ -131,10 +134,10 @@ export default class Stats extends View {
     });
   }
 
-  // A 12 px ring: a full track, then the used part from 12 o'clock.
+  // A 14 px ring, the size of the tab bar's icons: a full track, then the used part from 12 o'clock.
   ring(pct, color, t) {
-    const c = 6,
-      r = 4.5,
+    const c = 7,
+      r = 5.5,
       w = 2;
     const layer = (path, col) =>
       window.paint_path(path, col).absolute().top(0).left(0).size_full();
@@ -145,7 +148,7 @@ export default class Stats extends View {
       .build();
     const segs = pct == null ? null : arc(pct, c, r);
     return div()
-      .size(12)
+      .size(14)
       .flex_none()
       .relative()
       .child(layer(track, t.border))
@@ -555,7 +558,7 @@ export default class Stats extends View {
       .gap(6)
       .items_center()
       .child(
-        svg("mods/stats/flame.svg").size(12).flex_none().text_color(t.blocked),
+        svg("mods/stats/flame.svg").size(14).flex_none().text_color(t.blocked),
       )
       .child(b ? money(b.total) : "–")
       .when(Boolean(b), (el) =>
@@ -638,15 +641,19 @@ export default class Stats extends View {
       h_flex().gap(3).child(String(n)).child(dim(label));
     const tint = (n, color, word) =>
       div().text_color(color).child(`${n} ${word}`);
-    // A column as wide as its values, plus an equal share of the space left. When the
-    // strip is too narrow, text is cut at the right.
-    const group = (id, label, values, content, firstCol = false) =>
+    // A group as wide as its values. When the strip is too narrow, the groups shrink and
+    // text is cut at the right.
+    const group = (id, label, values, content) =>
       div()
-        .flex_auto()
+        .flex_initial()
         .min_w(0)
         .h_full()
         .overflow_hidden()
-        .when(!firstCol, (el) => el.border_l(1).border_color(t.border))
+        .flex()
+        .items_center()
+        .px(4)
+        .border_l(1)
+        .border_color(t.border)
         .child(
           HoverCard.new(`hover-${id}`)
             .anchor("top_left")
@@ -654,20 +661,21 @@ export default class Stats extends View {
             .trigger(
               h_flex()
                 .id(id)
-                .size_full()
+                .h(26)
+                .rounded(6)
                 .items_center()
                 .gap(6)
-                .px(12)
+                .px(8)
                 .whitespace_nowrap()
                 .hover((s) => s.bg(t.hover))
-                .child(div().text_size(10).text_color(t.dim).child(label))
+                .child(div().text_size(12).text_color(t.dim).child(label))
                 .child(
                   h_flex()
-                    .flex_1()
+                    .flex_initial()
                     .min_w(0)
                     .gap(8)
                     .items_center()
-                    .text_size(11)
+                    .text_size(12)
                     .child(values),
                 ),
             )
@@ -685,10 +693,12 @@ export default class Stats extends View {
     return h_flex()
       .size_full()
       .items_center()
+      .justify_end()
       .bg(t.chrome)
       .border_b(1)
       .border_color(t.border)
       .text_color(t.foreground)
+      .child(this.scene)
       .child(
         group(
           "work",
@@ -707,7 +717,6 @@ export default class Stats extends View {
             )
             .when(st.done > 0, (el) => el.child(num(st.done, "done"))),
           workCard,
-          true,
         ),
       )
       .child(

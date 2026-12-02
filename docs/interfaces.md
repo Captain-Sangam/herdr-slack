@@ -50,7 +50,7 @@ Facts that the design relies on:
 | `panel-body`     | `layout/main-slack.jq`, button copy | The Slack panel goes into this stack. `active` tells which child shows. |
 | `panel`          | Button copy                         | `hidden` tells if the panel column shows.                               |
 | `sidebar`        | Usage meter                         | `size.px` under 160 means the narrow rail form.                         |
-| `stats`          | `layout/main-slack.jq`              | The stats strip, a 24 px row before `tabs-row`.                         |
+| `stats`          | `layout/main-slack.jq`              | The stats strip, a 42 px row before `tabs-row`.                         |
 
 ### 1.3 Commands
 
