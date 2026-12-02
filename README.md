@@ -36,7 +36,7 @@ The screens show invented people, channels and numbers. They come from the real 
   - Claude numbers come from Claude Code's status line.
   - When the Claude numbers are more than an hour old and you use the Mac, a hidden one-word Claude Haiku session refreshes them. A click on the meter does the same. There is at most one refresh in 30 min.
   - Codex numbers come from Codex's own session logs.
-- **Stats strip** (`mods/stats`), one thin line above the tab bar, the full width: WORK (spaces, agents, subagents, shells), MACHINE (CPU and RAM rings), MCP (Docker containers) and BURN (this month's cost from `ccusage`). Each group has a hover card with details, all in one tile design. On the left, a wolf crosses a landscape of mountains, mist and pines under a sky that follows the hour. It gallops while an agent works, howls when one is done, and sleeps when all are idle.
+- **Stats strip** (`mods/stats`), one thin line above the tab bar, the full width: WORK (spaces, agents, subagents, shells), MACHINE (CPU and RAM rings), MCP (Docker containers) and BURN (this month's cost from `ccusage`). Each group has a hover card with details, all in one tile design. On the left, a wolf crosses a landscape of mountains, mist and pines under a sky that follows the hour. It gallops while an agent works, howls when one is done or blocked and no agent works, and sleeps when all are idle.
 - **Slack button** (`mods/slack`), right of Files and Changes in the tab bar, with an unread count. It opens and closes the Slack panel.
 - **Slack panel**, in the right-hand panel stack:
   - Your DMs, group DMs and mentions, one row for each conversation or thread, with photos and unread counts.

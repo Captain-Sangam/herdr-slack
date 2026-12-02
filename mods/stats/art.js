@@ -1,6 +1,6 @@
 // Vector art for the stats scene (ADR 0018): a wolf rig with three poses, and the land.
-// Pure: nothing here imports herdr or gpui-kit, so `node --test` and a browser preview
-// run the same code as the mod.
+// Pure: nothing here imports herdr or gpui-kit, so `node --test` runs the same code as
+// the mod.
 //
 // A shape is { cmds, box: [x, y, w, h], fill, stroke? }. The cmds are relative to the
 // box, so a gradient fill spans the shape's own box:
@@ -731,7 +731,7 @@ export function orbArt(sun) {
   };
 }
 
-// Colors for the hour, shared by the scene and its preview.
+// Colors for the hour, for the scene.
 const INK = "#080a0e";
 export const alpha = (color, a) =>
   color.slice(0, 7) +

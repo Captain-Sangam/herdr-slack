@@ -27,7 +27,7 @@
 - The scene is a nested view (`cx.new(Scene)`) with its own timer. A frame rebuilds only the scene, not the strip and its hover cards.
 - Frames a second: 30 while the wolf runs or howls, 10 while it sleeps.
 - Cost control:
-  - A shape becomes a GPUI path once and is then only moved. The wolf's frames are kept: 16 for one stride, 108 for one howl or one breath.
+  - A shape becomes a GPUI path once and is then only moved. The wolf's frames are kept: 16 for one stride, 108 for one howl, and 36 for one breath of sleep, because sleep draws every third frame.
   - A land layer is built 200 px wider than the scene and rebuilt only when it has slid that far.
   - The sky, the mist and the fade are bands of plain boxes. The stars, the halos and the shadow are rounded boxes. GPUI paints a path again in each frame, but a box costs almost nothing.
 
