@@ -29,6 +29,8 @@ const FPS = 30;
 const SPEED = 98; // px a second of the ground: the speed of a foot on the ground
 const LOOP = 3.6 * FPS; // frames in one howl and in one breath of sleep
 const SLACK = 200;
+// Under this width the wolf is under the fade or cut off, so the scene draws nothing.
+const MIN_W = 160;
 // Each land layer and its speed as a share of the ground's.
 const SPEEDS = { far: 0.08, snow: 0.08, hills: 0.35, trees: 0.35, grass: 1 };
 const ORBS = { sun: orbArt(true), moon: orbArt(false) };
@@ -66,6 +68,7 @@ export default class Scene extends View {
     cx.timer.every(1000 / FPS, (cx) => {
       this.tick++;
       if (this.mode === "run") this.scroll += SPEED / FPS;
+      if (this.w < MIN_W) return;
       // Sleep moves slowly: 10 frames a second are enough, at a third of the cost.
       if (this.mode !== "sleep" || (this.tick - this.start) % 3 === 0)
         cx.notify();
@@ -109,7 +112,7 @@ export default class Scene extends View {
       this.mode = mode;
       this.start = this.tick;
     }
-    if (W > 0) {
+    if (W >= MIN_W) {
       this.stars ??= {};
       if (this.stars.w !== W) this.stars = { w: W, list: starField(W, H) };
       const d = new Date(),
