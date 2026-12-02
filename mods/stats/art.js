@@ -854,9 +854,12 @@ export function orbArt(sun) {
 
 // Colors for the hour, for the scene.
 const INK = "#080a0e";
+// The color at alpha a. A color with its own alpha (#rrggbbaa) keeps it: a times it.
 export const alpha = (color, a) =>
   color.slice(0, 7) +
-  Math.round(clamp(a, 0, 1) * 255)
+  Math.round(
+    clamp(a, 0, 1) * (color.length > 7 ? parseInt(color.slice(7, 9), 16) : 255),
+  )
     .toString(16)
     .padStart(2, "0");
 export function colors(hour) {

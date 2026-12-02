@@ -20,7 +20,7 @@ import {
   orb,
   wolfMode,
 } from "../mods/stats/lib.js";
-import { wolf, ik, LAYERS, RUN_FRAMES } from "../mods/stats/art.js";
+import { wolf, ik, LAYERS, RUN_FRAMES, alpha } from "../mods/stats/art.js";
 
 test("work: agents, subagents, shells and status counts", () => {
   const claude = { agent: true, shell: false, name: "Claude Code" };
@@ -223,6 +223,12 @@ test("scene: sky colors, night, sun and moon, wolf mode", () => {
   assert.equal(wolfMode([{ status: "idle" }, { status: "done" }]), "howl");
   assert.equal(wolfMode([{ status: "idle" }]), "sleep");
   assert.equal(wolfMode(undefined), "sleep");
+  assert.equal(alpha("#102030", 0.5), "#10203080");
+  assert.equal(
+    alpha("#10203080", 0.5),
+    "#10203040",
+    "a theme's own alpha stays",
+  );
 });
 
 test("art: the wolf fits in the 42 px strip in every pose, and IK keeps bone lengths", () => {
