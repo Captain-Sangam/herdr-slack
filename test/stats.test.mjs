@@ -241,6 +241,16 @@ test("art: the wolf fits in the 42 px strip in every pose, and IK keeps bone len
       for (const c of s.cmds)
         assert.ok(c.slice(1).every(Number.isFinite), pose);
   }
+  // Most of each sound arc of the howl is inside the scene: 41 px high, the ground at 36.
+  for (let k = 0; k < 108; k++)
+    for (const s of wolf("howl", k / 30).filter((s) => s.part === "sound")) {
+      const ys = edges(s).map(([, q]) => q[1] + s.box[1]);
+      const inside = ys.filter((y) => y >= -36).length / ys.length;
+      assert.ok(
+        inside > 0.5,
+        `howl ${k / 30}: ${inside} of a sound arc inside`,
+      );
+    }
   const [joint, end] = ik([0, 0], [3, 10], 7, 7, 1);
   assert.ok(Math.abs(Math.hypot(...joint) - 7) < 1e-9);
   assert.ok(
@@ -251,10 +261,9 @@ test("art: the wolf fits in the 42 px strip in every pose, and IK keeps bone len
     assert.ok(LAYERS[name](1234, 2400, 42), name);
 });
 
-// The area of a filled shape where the winding number is 2 or more, by scanlines over
-// its flattened outline. GPUI fills with the even-odd rule, so that area is a hole.
-function doubled(s, dy = 0.05) {
-  const edges = [];
+// A shape's outline as straight edges [p, q] relative to its box, curves flattened.
+function edges(s) {
+  const out = [];
   let start, p;
   for (const c of s.cmds) {
     const q = c[0] === "Z" ? start : c.slice(-2);
@@ -268,15 +277,22 @@ function doubled(s, dy = 0.05) {
             3 * u * u * t * c[1 + k] +
             3 * u * t * t * c[3 + k] +
             t * t * t * c[5 + k];
-        edges.push([r, (r = [b(0), b(1)])]);
+        out.push([r, (r = [b(0), b(1)])]);
       }
-    else edges.push([p, q]);
+    else out.push([p, q]);
     p = q;
   }
+  return out;
+}
+
+// The area of a filled shape where the winding number is 2 or more, by scanlines over
+// its outline. GPUI fills with the even-odd rule, so that area is a hole.
+function doubled(s, dy = 0.05) {
+  const E = edges(s);
   let area = 0;
   for (let y = dy / 2; y < s.box[3]; y += dy) {
     const xs = [];
-    for (const [a, b] of edges)
+    for (const [a, b] of E)
       if (a[1] <= y !== b[1] <= y)
         xs.push([
           a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]),

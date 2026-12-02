@@ -641,19 +641,21 @@ export function wolf(name, t) {
       ),
     );
   }
-  // Sound of the howl: three arcs that leave the muzzle and fade.
+  // Sound of the howl: three arcs that leave the muzzle and fade. The head points up,
+  // close to the top of the strip, so the arcs go forward and stay short: most of each
+  // arc stays inside the strip.
   if (P.howl >= 0) {
     const tip = head([15.5, 0]),
-      dir = P.headAngle;
+      dir = P.headAngle + rad(50);
     for (let i = 0; i < 3; i++) {
       const u = (P.howl * 1.6 + i / 3) % 1,
-        r = 3 + u * 11;
-      const arc = [-0.6, -0.3, 0, 0.3, 0.6].map((s) =>
+        r = 3 + u * 4.5;
+      const pts = [-0.6, -0.3, 0, 0.3, 0.6].map((s) =>
         add(tip, rot([r, 0], dir + s)),
       );
       shapes.push(
         shape(
-          smooth(arc, false),
+          smooth(pts, false),
           `#dfe6ff${Math.round((1 - u) * 150)
             .toString(16)
             .padStart(2, "0")}`,
