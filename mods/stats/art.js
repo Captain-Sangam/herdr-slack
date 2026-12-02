@@ -121,8 +121,9 @@ export function ik(a, t, l1, l2, bend) {
   return [joint, add(joint, mul(unit(sub(t, joint)), l2))];
 }
 
-// A tapered limb or tail along joints, with a paw or a tip at the end. `tufts`
-// roughens one side into fur.
+// A tapered outline along joints (the neck). `tufts` roughens one side into fur. One
+// outline folds at a tight bend, and the even-odd fill cuts the fold out, so the legs
+// and the tail use bones().
 function limb(joints, widths, tip, tufts = 0) {
   const n = joints.length,
     back = [],
@@ -138,6 +139,122 @@ function limb(joints, widths, tip, tufts = 0) {
     front.push(add(joints[i], mul(nrm, -widths[i] / 2)));
   }
   return smooth([...back, ...tip, ...front.reverse()]);
+}
+
+// Bezier cmds for an arc of radius r around c, from the angle a0, turning by `turn`.
+function arc(c, r, a0, turn) {
+  const n = Math.ceil(Math.abs(turn) / (Math.PI / 2) - 1e-9) || 1,
+    d = turn / n,
+    k = (4 / 3) * Math.tan(d / 4) * r,
+    cmds = [];
+  for (let i = 0; i < n; i++) {
+    const s = a0 + i * d,
+      e = s + d;
+    cmds.push([
+      "C",
+      c[0] + r * Math.cos(s) - k * Math.sin(s),
+      c[1] + r * Math.sin(s) + k * Math.cos(s),
+      c[0] + r * Math.cos(e) + k * Math.sin(e),
+      c[1] + r * Math.sin(e) - k * Math.cos(e),
+      c[0] + r * Math.cos(e),
+      c[1] + r * Math.sin(e),
+    ]);
+  }
+  return cmds;
+}
+
+// One bone from a to b, wa wide at a and wb at b: the hull of a circle at each end, so
+// it is convex and cannot fold. `flat` cuts the end at a straight across the bone.
+// `tuft` pulls the middle of the left side out into a tuft of fur.
+function bone(a, b, wa, wb, flat, tuft) {
+  const ra = wa / 2,
+    rb = wb / 2,
+    d = Math.hypot(b[0] - a[0], b[1] - a[1]),
+    th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  // Along the bone, a at (0, 0) and b at (d, 0): the side touches the circle at b at
+  // the angle t, and starts at s.
+  const t = flat
+      ? Math.atan2(ra, -d) - Math.acos(clamp(rb / Math.hypot(d, ra), -1, 1))
+      : Math.acos(clamp((ra - rb) / (d || 1), -1, 1)),
+    s = flat ? [0, ra] : [ra * Math.cos(t), ra * Math.sin(t)],
+    e = [d + rb * Math.cos(t), rb * Math.sin(t)],
+    side = sub(e, s),
+    mid = add(mul(add(s, e), 0.5), mul(unit([-side[1], side[0]]), tuft));
+  const cmds = [
+    ["M", ...s],
+    ["L", ...mid],
+    ["L", ...e],
+    ...arc([d, 0], rb, t, -2 * t),
+    ["L", s[0], -s[1]],
+    ...(flat ? [] : arc([0, 0], ra, -t, 2 * t - TAU)),
+    ["Z"],
+  ];
+  return cmds.map((c) => {
+    const out = [c[0]];
+    for (let i = 1; i < c.length; i += 2)
+      out.push(...add(a, rot([c[i], c[i + 1]], th)));
+    return out;
+  });
+}
+
+// The range [min, max] of cmds along dir, curves sampled.
+function span(cmds, dir) {
+  let lo = Infinity,
+    hi = -Infinity,
+    p = [0, 0];
+  const at = (x, y) => {
+    const v = x * dir[0] + y * dir[1];
+    lo = Math.min(lo, v);
+    hi = Math.max(hi, v);
+  };
+  for (const c of cmds) {
+    if (c[0] === "C")
+      for (let i = 1; i < 16; i++) {
+        const t = i / 16,
+          u = 1 - t,
+          b = (k) =>
+            u * u * u * p[k] +
+            3 * u * u * t * c[1 + k] +
+            3 * u * t * t * c[3 + k] +
+            t * t * t * c[5 + k];
+        at(b(0), b(1));
+      }
+    if (c.length > 1) at(...(p = c.slice(-2)));
+  }
+  return [lo, hi];
+}
+
+// A tapered leg or tail: one shape for each bone. Where two bones overlap at a joint,
+// the fill paints twice and leaves no hole. GPUI spans a gradient over the path's own
+// bounds, so each bone takes the part of the limb's gradient that it covers: then the
+// gradient runs on across the joints. `flat` cuts the top of the first bone;
+// tufts[i] is bone i's fur.
+function bones(joints, widths, fill, flat = false, tufts = []) {
+  const all = joints
+    .slice(1)
+    .map((b, i) =>
+      bone(
+        joints[i],
+        b,
+        widths[i],
+        widths[i + 1],
+        flat && i === 0,
+        tufts[i] ?? 0,
+      ),
+    );
+  // Where each bone lies along the gradient (a CSS angle: 0 is up, 90 is right).
+  const dir = [Math.sin(rad(fill.angle)), -Math.cos(rad(fill.angle))],
+    spans = all.map((cmds) => span(cmds, dir)),
+    lo = Math.min(...spans.map((r) => r[0])),
+    hi = Math.max(...spans.map((r) => r[1])),
+    color = (v) => mix(fill.from, fill.to, (v - lo) / (hi - lo));
+  return all.map((cmds, i) =>
+    shape(cmds, {
+      angle: fill.angle,
+      from: color(spans[i][0]),
+      to: color(spans[i][1]),
+    }),
+  );
 }
 
 // ---- The wolf ----
@@ -351,17 +468,19 @@ export function wolf(name, t) {
     }
     const last = unit(sub(joints[3], joints[2]));
     const toe = rot(last, rad(-80));
-    const cmds = limb(joints, hind ? [9, 4.8, 3, 2.4] : [7.6, 4.2, 2.8, 2.4], [
-      add(joints[3], mul(last, 1)),
-    ]);
     // The paw: a soft oval that points forward from the foot, as its own shape so
     // it never overlaps the leg inside one path.
     legShapes.push([
-      shape(cmds, {
-        angle: 180,
-        from: far ? PALETTE.far : PALETTE.leg,
-        to: far ? PALETTE.farLow : PALETTE.legLow,
-      }),
+      ...bones(
+        joints,
+        hind ? [9, 4.8, 3, 2.4] : [7.6, 4.2, 2.8, 2.4],
+        {
+          angle: 180,
+          from: far ? PALETTE.far : PALETTE.leg,
+          to: far ? PALETTE.farLow : PALETTE.legLow,
+        },
+        true,
+      ),
       shape(
         ellipse(
           add(joints[3], mul(toe, 1)),
@@ -388,18 +507,18 @@ export function wolf(name, t) {
     }
     const end = joints[5],
       dir = unit(sub(end, joints[4]));
-    const cmds = limb(
-      joints,
-      [3.4, 4.8, 5.4, 4.8, 3.4, 1.4],
-      [add(end, mul(dir, 1.6))],
-      0.7,
-    );
     shapes.push(
-      shape(cmds, {
-        angle: end[0] < joints[0][0] ? 270 : 90,
-        from: PALETTE.coat,
-        to: PALETTE.tailTip,
-      }),
+      ...bones(
+        [...joints, add(end, mul(dir, 1.6))],
+        [3.4, 4.8, 5.4, 4.8, 3.4, 1.4, 0.2],
+        {
+          angle: end[0] < joints[0][0] ? 270 : 90,
+          from: PALETTE.coat,
+          to: PALETTE.tailTip,
+        },
+        false,
+        [0, 0.7, 0, 0.7],
+      ),
     );
   }
 

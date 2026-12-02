@@ -250,3 +250,57 @@ test("art: the wolf fits in the 42 px strip in every pose, and IK keeps bone len
   for (const name of Object.keys(LAYERS))
     assert.ok(LAYERS[name](1234, 2400, 42), name);
 });
+
+// The area of a filled shape where the winding number is 2 or more, by scanlines over
+// its flattened outline. GPUI fills with the even-odd rule, so that area is a hole.
+function doubled(s, dy = 0.05) {
+  const edges = [];
+  let start, p;
+  for (const c of s.cmds) {
+    const q = c[0] === "Z" ? start : c.slice(-2);
+    if (c[0] === "M") start = q;
+    else if (c[0] === "C")
+      for (let i = 1, r = p; i <= 8; i++) {
+        const t = i / 8,
+          u = 1 - t,
+          b = (k) =>
+            u * u * u * p[k] +
+            3 * u * u * t * c[1 + k] +
+            3 * u * t * t * c[3 + k] +
+            t * t * t * c[5 + k];
+        edges.push([r, (r = [b(0), b(1)])]);
+      }
+    else edges.push([p, q]);
+    p = q;
+  }
+  let area = 0;
+  for (let y = dy / 2; y < s.box[3]; y += dy) {
+    const xs = [];
+    for (const [a, b] of edges)
+      if (a[1] <= y !== b[1] <= y)
+        xs.push([
+          a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]),
+          b[1] > a[1] ? 1 : -1,
+        ]);
+    xs.sort((m, n) => m[0] - n[0]);
+    let w = 0;
+    for (let i = 0; i < xs.length - 1; i++)
+      if (Math.abs((w += xs[i][1])) >= 2)
+        area += (xs[i + 1][0] - xs[i][0]) * dy;
+  }
+  return area;
+}
+
+test("art: no wolf shape covers an area twice, so the even-odd fill cuts no holes", () => {
+  const frames = [
+    ...Array.from({ length: RUN_FRAMES }, (_, k) => ["run", k / RUN_FRAMES]),
+    ...Array.from({ length: 108 }, (_, k) => ["howl", k / 30]),
+    ...Array.from({ length: 108 }, (_, k) => ["sleep", k / 30]),
+  ];
+  for (const [pose, t] of frames)
+    wolf(pose, t).forEach((s, i) => {
+      if (s.stroke) return;
+      const a = doubled(s);
+      assert.ok(a < 1e-3, `${pose} ${t}: shape ${i} doubled ${a} px²`);
+    });
+});

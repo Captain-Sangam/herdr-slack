@@ -23,6 +23,7 @@
 
 - `mods/stats/art.js` has the art as pure functions. `test/stats.test.mjs` tests it.
   - A wolf rig with three poses. Two-bone IK places the legs.
+  - The legs and the tail are one shape for each bone, convex with round ends, so no shape folds at a bend. GPUI fills a path with the even-odd rule, so a fold is a hole. A test checks that no wolf shape covers an area twice.
   - The land layers, the stars, the sun and the moon. A browser can draw the same shapes to check the art.
 - The scene is a nested view (`cx.new(Scene)`) with its own timer. A frame rebuilds only the scene, not the strip and its hover cards.
 - Frames a second: 30 while the wolf runs or howls, 10 while it sleeps.
