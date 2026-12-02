@@ -12,7 +12,7 @@
 //   the halos and the shadow are rounded boxes.
 
 import { View, div, PathBuilder, Background } from "gpui-kit";
-import { theme, agents } from "herdr";
+import { theme, agents, settings } from "herdr";
 import { orb, wolfMode, mix } from "./lib.js";
 import {
   wolf,
@@ -218,19 +218,25 @@ export default class Scene extends View {
       }
     }
 
-    return div()
-      .id("scene")
-      .flex_1()
-      .min_w(0)
-      .h_full()
-      .relative()
-      .overflow_hidden()
-      .on_size_change((s, cx) => {
-        if (s.width === this.w && s.height === this.h) return;
-        this.w = s.width;
-        this.h = s.height;
-        cx.notify();
-      })
-      .children(layers);
+    return (
+      div()
+        .id("scene")
+        .flex_1()
+        .min_w(0)
+        .h_full()
+        .relative()
+        .overflow_hidden()
+        // The sizes are window px: divided by the zoom, they are the px of the layers.
+        .on_size_change((s, cx) => {
+          const zoom = Number(settings().zoom) || 1,
+            w = s.width / zoom,
+            h = s.height / zoom;
+          if (w === this.w && h === this.h) return;
+          this.w = w;
+          this.h = h;
+          cx.notify();
+        })
+        .children(layers)
+    );
   }
 }

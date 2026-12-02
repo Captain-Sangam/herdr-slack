@@ -39,6 +39,7 @@ Facts that the design relies on:
 - `HoverCard.new(id).trigger(el).content(card)` opens the card when the pointer rests on the trigger. The JS has no open state.
 - `window.paint_path(PathBuilder.stroke(w)…arc_to(…).build(), color)` draws the stats rings. Path coordinates are px in the element's bounds.
 - A `PathBuilder.fill()` path uses the even-odd rule: an area that the path covers twice is a hole. The wolf's legs and tail are one path for each bone for that reason.
+- `on_size_change` sizes are window px. Divided by `settings().zoom`, they are the px that a script writes. The stats scene divides them so.
 - A `Background.linear_gradient` on `paint_path` spans the path's own bounds, not the element's box. Each bone of a leg or the tail takes its part of the limb's gradient for that reason.
 - The mod runtime has no `Intl`, so `toLocaleString` options do nothing. `money()` puts in the commas itself.
 - Herdr's default UI font draws no bold and no italic, also through `font_weight` and `italic()`. The font family `.SystemUIFont` draws both, so the view sets it on its `TextView`.
