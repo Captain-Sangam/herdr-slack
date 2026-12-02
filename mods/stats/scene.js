@@ -196,14 +196,17 @@ export default class Scene extends View {
           ground,
         );
       }
-      // Fade into the strip before the groups, so the numbers stay easy to read.
+      // Fade into the strip before the groups, so the numbers stay easy to read. The
+      // bands are translucent, so they have whole-pixel edges and do not overlap: an
+      // overlap would be a darker line.
       const chrome = theme().chrome,
         x0 = W * 0.6,
         fw = (W * 0.4) / 24;
-      for (let i = 0; i < 24; i++)
-        layers.push(
-          box(x0 + i * fw, 0, fw + 0.5, H, alpha(chrome, (i + 1) / 24)),
-        );
+      for (let i = 0; i < 24; i++) {
+        const l = Math.round(x0 + i * fw),
+          r = i < 23 ? Math.round(x0 + (i + 1) * fw) : Math.ceil(W);
+        layers.push(box(l, 0, r - l, H, alpha(chrome, (i + 1) / 24)));
+      }
     }
 
     return div()
