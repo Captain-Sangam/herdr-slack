@@ -27,7 +27,7 @@ This folder holds the documentation of herdr-slack. Start with the architecture 
 | [0004](adr/0004-two-searches.md)                       | Two `search.messages` calls for each poll.                    | Accepted                        |
 | [0005](adr/0005-token-in-keychain.md)                  | The token is in the Keychain, sent in a header or on stdin.   | Accepted                        |
 | [0006](adr/0006-read-only-unread.md)                   | Read-only unread state from `last_read`.                      | Accepted                        |
-| [0007](adr/0007-haiku-usage-probe.md)                  | A Haiku probe refreshes stale Claude usage.                   | Accepted                        |
+| [0007](adr/0007-haiku-usage-probe.md)                  | A Haiku probe refreshes stale Claude usage.                   | Superseded by 0019              |
 | [0008](adr/0008-codex-usage-from-logs.md)              | Codex usage comes from its session logs.                      | Accepted                        |
 | [0009](adr/0009-exclude-covers-dms.md)                 | Exclude also covers DMs.                                      | Accepted, replaces a first rule |
 | [0010](adr/0010-grouping-and-conversation-view.md)     | Rows by conversation, and a conversation view in the panel.   | Accepted, replaces a first rule |
@@ -39,6 +39,7 @@ This folder holds the documentation of herdr-slack. Start with the architecture 
 | [0016](adr/0016-fable-usage-from-claude-config.md)     | Fable usage comes from the cached `/usage` reply.             | Accepted                        |
 | [0017](adr/0017-stats-bar.md)                          | A thin stats strip above the tab bar.                         | Accepted                        |
 | [0018](adr/0018-wolf-landscape.md)                     | A wolf in a landscape left of the stats.                      | Accepted                        |
+| [0019](adr/0019-usage-probe-types-usage.md)            | The probe types `/usage`, with no model turn.                 | Accepted                        |
 
 To add a decision:
 

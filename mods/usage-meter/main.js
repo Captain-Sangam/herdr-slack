@@ -1,13 +1,16 @@
 // Claude 5h, Claude 7d, Fable 7d and Codex use, above Settings in the sidebar.
-// Claude numbers come from the status line's cache; when that is over an hour old and
-// the Mac is in use (or on a click), a one-word Haiku session refreshes it.
+// Claude numbers come from the status line's cache or Claude Code's /usage cache,
+// whichever is newer. Fable comes from the /usage cache only. When that is over an
+// hour old and the Mac is in use (or on a click), a hidden Claude Code session types
+// /usage, which refreshes it with no model turn (ADR 0019).
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { exec, hc, home, readTextFile, theme, layout, notify } from "herdr";
 import {
   parseClaude,
-  parseFable,
+  parseUsage,
+  newer,
   parseCodex,
   cell,
   windowName,
@@ -20,18 +23,19 @@ import {
 } from "./lib.js";
 
 const PROBE = "herdr-usage-probe";
+// Slash commands stay on for /usage. Haiku, no tools and a one-word system prompt keep
+// any turn that starts by mistake small.
 const PROBE_ARGV = [
   "claude",
   "--model",
   "claude-haiku-5-5",
   "--strict-mcp-config",
-  "--disable-slash-commands",
   "--tools",
   "",
   "--system-prompt",
   "Reply with ok.",
-  "ok",
 ];
+const USAGE_KEYS = ["/", "u", "s", "a", "g", "e"];
 // The newest three Codex rollouts of the last 8 days, only their last lines.
 const CODEX = `find "$HOME/.codex/sessions" -name 'rollout-*.jsonl' -mtime -8 -exec ls -t {} + 2>/dev/null | head -3 | while IFS= read -r f; do tail -n 400 "$f" | grep '"token_count"' | tail -n 20; done`;
 
@@ -49,7 +53,7 @@ const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 export default class UsageMeter extends View {
   init(_props, cx) {
     this.claude = null;
-    this.fable = null;
+    this.usage = null;
     this.codex = null;
     this.probing = false;
     this.refresh(cx, false);
@@ -60,16 +64,19 @@ export default class UsageMeter extends View {
     return `${home()}/.cache/herdr-slack/claude-usage.json`;
   }
 
+  async readUsage() {
+    return parseUsage(
+      await readTextFile(`${home()}/.claude.json`).catch(() => null),
+    );
+  }
+
   refresh(cx, manual) {
     cx.spawn(async (cx) => {
       // A torn or missing read keeps the last good value.
       this.claude =
         parseClaude(await readTextFile(this.cachePath()).catch(() => null)) ??
         this.claude;
-      this.fable =
-        parseFable(
-          await readTextFile(`${home()}/.claude.json`).catch(() => null),
-        ) ?? this.fable;
+      this.usage = (await this.readUsage()) ?? this.usage;
       const codex = await exec("sh", ["-c", CODEX]).catch(() => null);
       this.codex = parseCodex(codex?.stdout) ?? this.codex;
       cx.notify();
@@ -79,8 +86,9 @@ export default class UsageMeter extends View {
 
   async maybeProbe(cx, manual) {
     if (this.probing) return;
+    // Only the probe refreshes the /usage cache, and the Claude rows are never older.
     const now = Date.now(),
-      at = this.claude?.at ?? null,
+      at = this.usage?.at ?? null,
       last = Number(localStorage.getItem("lastProbe")) || 0;
     let idle = null;
     if (
@@ -112,7 +120,8 @@ export default class UsageMeter extends View {
     if (due.probe) await this.probe(cx, manual);
   }
 
-  // Decision 12: a hidden one-word Haiku session; its status line refreshes the cache.
+  // ADR 0019: a hidden Claude Code session types /usage, which rewrites the /usage cache
+  // in ~/.claude.json. The meter waits for the new cache, then removes the session.
   async probe(cx, manual) {
     this.probing = true;
     localStorage.setItem("lastProbe", String(Date.now()));
@@ -135,12 +144,18 @@ export default class UsageMeter extends View {
       if (r.code !== 0)
         throw new Error(r.stderr.trim() || `hc run exited ${r.code}`);
       started = true;
-      await exec("hc", ["wait", PROBE, "--timeout", "120"], {
-        timeout: 130000,
-      }).catch(() => null);
-      this.claude =
-        parseClaude(await readTextFile(this.cachePath()).catch(() => null)) ??
-        this.claude;
+      if (!(await this.until(cx, 60, () => this.idle())))
+        throw new Error("Claude Code did not get ready in 60 s");
+      const before = (await this.readUsage())?.at ?? null;
+      await hc(["keys", PROBE, ...USAGE_KEYS]);
+      await cx.sleep(400);
+      await hc(["keys", PROBE, "enter"]);
+      const fresh = await this.until(cx, 20, async () => {
+        const u = await this.readUsage();
+        return u && u.at !== before ? u : null;
+      });
+      if (!fresh) throw new Error("/usage did not refresh the usage cache");
+      this.usage = fresh;
     } catch (e) {
       console.log(`usage-meter: probe failed: ${e?.message ?? e}`);
       if (manual)
@@ -153,6 +168,26 @@ export default class UsageMeter extends View {
       if (started) await this.remove();
       this.probing = false;
       cx.notify();
+    }
+  }
+
+  // Calls check every 500 ms until it gives a value, for at most `seconds`.
+  async until(cx, seconds, check) {
+    for (let i = 0; i < seconds * 2; i++) {
+      const v = await check();
+      if (v) return v;
+      await cx.sleep(500);
+    }
+    return null;
+  }
+
+  // Claude Code in the probe is up and waits for input.
+  async idle() {
+    const r = await hc(["get", PROBE, "--json"]).catch(() => null);
+    try {
+      return JSON.parse(r?.stdout)?.status?.state === "idle";
+    } catch {
+      return false;
     }
   }
 
@@ -184,8 +219,8 @@ export default class UsageMeter extends View {
   }
 
   rows(now) {
-    const c = this.claude,
-      f = this.fable,
+    const c = newer(this.claude, this.usage),
+      f = this.usage,
       x = this.codex;
     const rows = [
       {
@@ -203,8 +238,8 @@ export default class UsageMeter extends View {
       {
         id: "f7",
         label: "Fable 7d",
-        ...cell(f?.week, f?.at, now),
-        w: f?.week,
+        ...cell(f?.fable, f?.at, now),
+        w: f?.fable,
       },
       {
         id: "x1",
@@ -306,7 +341,7 @@ export default class UsageMeter extends View {
                         .text_color(r.stale ? t.dim : t.muted)
                         .child(r.label),
                     )
-                    .when(this.probing && r.id.startsWith("c"), (el) =>
+                    .when(this.probing && !r.id.startsWith("x"), (el) =>
                       el.child(spinner()),
                     ),
                 )

@@ -29,25 +29,40 @@ export function parseClaude(text) {
   }
 }
 
-// ~/.claude.json keeps Claude Code's last /usage reply in cachedUsageUtilization.
-// Fable's own weekly limit is the "weekly_scoped" entry of `limits` whose model is Fable.
-// The status line does not carry it. A torn read returns null.
-export function parseFable(text) {
+// ~/.claude.json keeps Claude Code's last /usage reply in cachedUsageUtilization. Its
+// `limits` list has the 5-hour session, the 7-day limit of all models and Fable's own
+// weekly limit. Claude Code writes it only when it loads usage, as /usage does, so the
+// probe types /usage (ADR 0019). A torn read returns null.
+// QuickJS may not take more than 3 digits of a second, so the rest are cut.
+const isoSeconds = (s) =>
+  Date.parse(String(s).replace(/(\.\d{3})\d+/, "$1")) / 1000;
+export function parseUsage(text) {
   try {
     const u = JSON.parse(text)?.cachedUsageUtilization;
     if (!Number.isFinite(u?.fetchedAtMs)) return null;
-    const l = u.utilization?.limits?.find(
-      (l) =>
-        l?.kind === "weekly_scoped" && l.scope?.model?.display_name === "Fable",
-    );
+    const limits = u.utilization?.limits ?? [];
+    const pick = (match, minutes) => {
+      const l = limits.find((l) => l && match(l));
+      return l ? win(l.percent, isoSeconds(l.resets_at), minutes) : null;
+    };
     return {
       at: u.fetchedAtMs,
-      week: l ? win(l.percent, Date.parse(l.resets_at) / 1000, 10080) : null,
+      five: pick((l) => l.kind === "session", 300),
+      week: pick((l) => l.kind === "weekly_all", 10080),
+      fable: pick(
+        (l) =>
+          l.kind === "weekly_scoped" &&
+          l.scope?.model?.display_name === "Fable",
+        10080,
+      ),
     };
   } catch {
     return null;
   }
 }
+
+// Of two readings of the Claude windows, the newer one. Either can be missing.
+export const newer = (a, b) => (!a ? b : !b ? a : b.at > a.at ? b : a);
 
 // Codex rollout lines; the newest token_count event that has rate_limits wins.
 export function parseCodex(text) {

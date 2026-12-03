@@ -74,15 +74,16 @@ Facts that the design relies on:
 
 The usage meter runs these for the probe:
 
-| Command                                                                                 | Purpose                         |
-| --------------------------------------------------------------------------------------- | ------------------------------- |
-| `hc run --bg --no-notify --no-parent --name herdr-usage-probe --cwd ~/code -- claude …` | Starts the hidden probe.        |
-| `hc wait herdr-usage-probe --timeout 120`                                               | Waits until the probe is idle.  |
-| `hc get herdr-usage-probe --json`                                                       | Reads `state` and `created_ms`. |
-| `hc kill herdr-usage-probe`, `hc rm herdr-usage-probe`                                  | Removes the probe.              |
+| Command                                                                                 | Purpose                                         |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `hc run --bg --no-notify --no-parent --name herdr-usage-probe --cwd ~/code -- claude …` | Starts the hidden probe.                        |
+| `hc get herdr-usage-probe --json`                                                       | Reads `state`, `status.state` and `created_ms`. |
+| `hc keys herdr-usage-probe / u s a g e`, then `hc keys herdr-usage-probe enter`         | Types `/usage` as keys.                         |
+| `hc kill herdr-usage-probe`, `hc rm herdr-usage-probe`                                  | Removes the probe.                              |
 
 - A terminal from `hc run` without a `herdr.space` label stays hidden.
 - `--no-parent` keeps the probe out of the agents list as a sub-agent.
+- `hc send` gives text to the program as a message, not as typed input. Claude Code then takes `/usage` as a prompt, not a command. Use `hc keys`.
 
 ### 1.5 macOS programs
 
@@ -202,24 +203,25 @@ Claude Code passes a JSON object on stdin to the status-line command. The meter 
 The probe runs this command:
 
 ```sh
-claude --model claude-haiku-5-5 --strict-mcp-config --disable-slash-commands \
-  --tools "" --system-prompt "Reply with ok." "ok"
+claude --model claude-haiku-5-5 --strict-mcp-config --tools "" --system-prompt "Reply with ok."
 ```
+
+Then it types `/usage` ([ADR 0019](adr/0019-usage-probe-types-usage.md)).
 
 ### 3.1 Cached `/usage` reply
 
-Claude Code keeps its last `/usage` reply in `~/.claude.json`. The Fable row reads only these fields ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)):
+Claude Code keeps its last `/usage` reply in `~/.claude.json`. It writes it only when it loads the usage data, as `/usage` does, not while a session runs. The meter reads only these fields ([ADR 0016](adr/0016-fable-usage-from-claude-config.md), [ADR 0019](adr/0019-usage-probe-types-usage.md)):
 
-| Field                                                                  | Meaning                                   |
-| ---------------------------------------------------------------------- | ----------------------------------------- |
-| `cachedUsageUtilization.fetchedAtMs`                                   | Time of the reply, in Unix milliseconds.  |
-| `cachedUsageUtilization.utilization.limits[].kind`                     | `weekly_scoped` for a limit of one model. |
-| `cachedUsageUtilization.utilization.limits[].scope.model.display_name` | `Fable` for the Fable limit.              |
-| `cachedUsageUtilization.utilization.limits[].percent`                  | Percent of the limit used.                |
-| `cachedUsageUtilization.utilization.limits[].resets_at`                | Reset time, as an ISO 8601 string.        |
+| Field                                                                  | Meaning                                                                                                     |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `cachedUsageUtilization.fetchedAtMs`                                   | Time of the reply, in Unix milliseconds.                                                                    |
+| `cachedUsageUtilization.utilization.limits[].kind`                     | `session` for the 5-hour limit, `weekly_all` for the 7-day limit, `weekly_scoped` for a limit of one model. |
+| `cachedUsageUtilization.utilization.limits[].scope.model.display_name` | `Fable` for the Fable limit.                                                                                |
+| `cachedUsageUtilization.utilization.limits[].percent`                  | Percent of the limit used.                                                                                  |
+| `cachedUsageUtilization.utilization.limits[].resets_at`                | Reset time, as an ISO 8601 string. It can have six digits of a second; the meter keeps three.               |
 
 - With no numeric `fetchedAtMs`, the meter keeps its last good value.
-- With no Fable entry, the row shows a dash.
+- With no entry for a row, the row shows a dash.
 
 ## 4. ccusage
 
