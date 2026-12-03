@@ -3,7 +3,7 @@
 herdr-slack adds three mods and a generated layout to Herdr.app on macOS:
 
 - `mods/usage-meter/`: Claude 5-hour, Claude 7-day, Fable 7-day and Codex 7-day use, above Settings in the sidebar.
-- `mods/stats/`: a thin stats strip above the tab bar: spaces, agents, subagents, shells, CPU, RAM, MCP containers and the month's cost ([ADR 0017](docs/adr/0017-stats-bar.md)).
+- `mods/stats/`: a thin stats strip above the tab bar: spaces, agents, subagents, shells, CPU, RAM, MCP containers and the month's cost ([ADR 0017](docs/adr/0017-stats-bar.md)), with a wolf in a landscape on the left ([ADR 0018](docs/adr/0018-wolf-landscape.md)).
 - `mods/slack/`: a Slack button in the tab bar and a Slack panel. The panel lists DMs, group DMs and mentions, has a conversation view with a reply composer, marks read in Slack under a switch, and has Send to agent.
 - `install.sh` and `layout/main-slack.jq`: build `~/.config/herdr-app/layouts/main-slack.json` from Herdr's own `main.json`.
 

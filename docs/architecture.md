@@ -26,16 +26,16 @@ flowchart LR
   ST -->|"npx"| CC[ccusage]
 ```
 
-| Component                | Source                            | Runs as                                                  | Job                                                                                                                          |
-| ------------------------ | --------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d, Fable 7d and Codex use. Starts a Haiku probe when the Claude data is stale.                      |
-| `slack` mod, button copy | `mods/slack/`, `role: "button"`   | Block `slack-button` right of Files and Changes          | Polls Slack each minute, publishes the items, draws the button and the unread badge.                                         |
-| `slack` mod, panel copy  | `mods/slack/`, `role: "panel"`    | Block `slack` in the right-hand panel stack `panel-body` | Draws the list, the filters, the conversation view and the composer. Posts replies. Marks read in Slack. Runs Send to agent. |
-| `stats` mod              | `mods/stats/`                     | Block `stats`, a 24 px row above the tab bar             | Shows WORK, MACHINE, MCP and BURN groups with hover cards ([ADR 0017](adr/0017-stats-bar.md)).                               |
-| Layout patch             | `layout/main-slack.jq`            | `jq`, from `install.sh`                                  | Builds `main-slack.json` from Herdr's own `main.json`.                                                                       |
-| Installer                | `install.sh`                      | Shell, by hand                                           | Copies the mods, builds the layout, checks the mods and switches to `main-slack`.                                            |
-| Slack app manifest       | `slack-app-manifest.yaml`         | Pasted into api.slack.com                                | Makes a Slack app with read user scopes, `chat:write`, the `*:write` scopes and no bot user.                                 |
-| Emoji map                | `mods/slack/emoji.js` (generated) | Built by `scripts/gen-emoji.mjs`                         | Maps Slack `:short_name:` codes to Unicode.                                                                                  |
+| Component                | Source                            | Runs as                                                  | Job                                                                                                                                                                                                     |
+| ------------------------ | --------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d, Fable 7d and Codex use. Starts a Haiku probe when the Claude data is stale.                                                                                                 |
+| `slack` mod, button copy | `mods/slack/`, `role: "button"`   | Block `slack-button` right of Files and Changes          | Polls Slack each minute, publishes the items, draws the button and the unread badge.                                                                                                                    |
+| `slack` mod, panel copy  | `mods/slack/`, `role: "panel"`    | Block `slack` in the right-hand panel stack `panel-body` | Draws the list, the filters, the conversation view and the composer. Posts replies. Marks read in Slack. Runs Send to agent.                                                                            |
+| `stats` mod              | `mods/stats/`                     | Block `stats`, a 42 px row above the tab bar             | Shows WORK, MACHINE, MCP and BURN groups with hover cards ([ADR 0017](adr/0017-stats-bar.md)), and a wolf in a landscape on the left (`scene.js` and `art.js`, [ADR 0018](adr/0018-wolf-landscape.md)). |
+| Layout patch             | `layout/main-slack.jq`            | `jq`, from `install.sh`                                  | Builds `main-slack.json` from Herdr's own `main.json`.                                                                                                                                                  |
+| Installer                | `install.sh`                      | Shell, by hand                                           | Copies the mods, builds the layout, checks the mods and switches to `main-slack`.                                                                                                                       |
+| Slack app manifest       | `slack-app-manifest.yaml`         | Pasted into api.slack.com                                | Makes a Slack app with read user scopes, `chat:write`, the `*:write` scopes and no bot user.                                                                                                            |
+| Emoji map                | `mods/slack/emoji.js` (generated) | Built by `scripts/gen-emoji.mjs`                         | Maps Slack `:short_name:` codes to Unicode.                                                                                                                                                             |
 
 - Both copies of the `slack` mod run the same `main.js`. The `role` prop picks the job.
 - Pure logic is in `lib.js` in each mod. It imports nothing from Herdr, so `node --test` runs it ([testing](testing.md)).
@@ -45,7 +45,7 @@ flowchart LR
 `install.sh` runs `layout/main-slack.jq` on `~/.config/herdr-app/layouts/main.json` and writes `layouts/main-slack.json` ([ADR 0001](adr/0001-generate-layout.md)). The patch makes three changes:
 
 1. It adds block `usage` (140 px, `usage-meter`) before `sidebar-footer`, so the meter sits directly above Settings.
-2. It adds block `stats` (24 px, `stats`) above the tab bar. It replaces block `tabs` with row `tabs-row`: Herdr's own `tabs` block, then block `slack-button` (104 px, `slack` with `role: "button"`).
+2. It adds block `stats` (42 px, `stats`) above the tab bar. It replaces block `tabs` with row `tabs-row`: Herdr's own `tabs` block, then block `slack-button` (104 px, `slack` with `role: "button"`).
 3. It adds block `slack` (`slack` with `role: "panel"`) to the stack `panel-body`, next to `files` and `changes`.
 
 - If `main.json` has no node `sidebar-footer`, `tabs` or `panel-body`, `jq` stops with an error and the old `main-slack.json` stays.

@@ -38,6 +38,7 @@ This folder holds the documentation of herdr-slack. Start with the architecture 
 | [0015](adr/0015-read-state-both-ways.md)               | Read state flows both ways, with `conversations.mark`.        | Accepted, replaces part of 0006 |
 | [0016](adr/0016-fable-usage-from-claude-config.md)     | Fable usage comes from the cached `/usage` reply.             | Accepted                        |
 | [0017](adr/0017-stats-bar.md)                          | A thin stats strip above the tab bar.                         | Accepted                        |
+| [0018](adr/0018-wolf-landscape.md)                     | A wolf in a landscape left of the stats.                      | Accepted                        |
 
 To add a decision:
 

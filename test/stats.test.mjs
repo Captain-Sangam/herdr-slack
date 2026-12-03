@@ -14,7 +14,13 @@ import {
   gb,
   count,
   arc,
+  mix,
+  sky,
+  night,
+  orb,
+  wolfMode,
 } from "../mods/stats/lib.js";
+import { wolf, ik, LAYERS, RUN_FRAMES, alpha } from "../mods/stats/art.js";
 
 test("work: agents, subagents, shells and status counts", () => {
   const claude = { agent: true, shell: false, name: "Claude Code" };
@@ -201,4 +207,122 @@ test("formats and ring arcs", () => {
   );
   assert.equal(half.large, false);
   assert.equal(arc(75, 8, 6)[0].large, true);
+});
+
+test("scene: sky colors, night, sun and moon, wolf mode", () => {
+  assert.equal(mix("#000000", "#ffffff", 0.5), "#808080");
+  assert.deepEqual(sky(12), ["#2a5d93", "#79acd6"]);
+  assert.deepEqual(sky(24), sky(0));
+  assert.equal(night(2), 1);
+  assert.equal(night(12), 0);
+  assert.equal(night(19.25), 0.5);
+  assert.deepEqual(orb(6), { sun: true, f: 0 });
+  assert.equal(orb(12.25).f, 0.5);
+  assert.deepEqual(orb(0.25), { sun: false, f: 0.5 });
+  assert.equal(wolfMode([{ status: "idle" }, { status: "working" }]), "run");
+  assert.equal(wolfMode([{ status: "idle" }, { status: "done" }]), "howl");
+  assert.equal(wolfMode([{ status: "idle" }]), "sleep");
+  assert.equal(wolfMode(undefined), "sleep");
+  assert.equal(alpha("#102030", 0.5), "#10203080");
+  assert.equal(
+    alpha("#10203080", 0.5),
+    "#10203040",
+    "a theme's own alpha stays",
+  );
+});
+
+test("art: the wolf fits in the 42 px strip in every pose, and IK keeps bone lengths", () => {
+  const frames = [
+    ...Array.from({ length: RUN_FRAMES }, (_, i) => ["run", i / RUN_FRAMES]),
+    ...[0, 0.5, 1, 2, 3, 3.5].flatMap((t) => [
+      ["howl", t],
+      ["sleep", t],
+    ]),
+  ];
+  for (const [pose, t] of frames) {
+    const shapes = wolf(pose, t).filter((s) => !s.part);
+    const top = Math.min(...shapes.map((s) => s.box[1]));
+    assert.ok(top >= -35, `${pose} ${t}: top ${top}`);
+    for (const s of shapes)
+      for (const c of s.cmds)
+        assert.ok(c.slice(1).every(Number.isFinite), pose);
+  }
+  // Most of each sound arc of the howl is inside the scene: 41 px high, the ground at 36.
+  for (let k = 0; k < 108; k++)
+    for (const s of wolf("howl", k / 30).filter((s) => s.part === "sound")) {
+      const ys = edges(s).map(([, q]) => q[1] + s.box[1]);
+      const inside = ys.filter((y) => y >= -36).length / ys.length;
+      assert.ok(
+        inside > 0.5,
+        `howl ${k / 30}: ${inside} of a sound arc inside`,
+      );
+    }
+  const [joint, end] = ik([0, 0], [3, 10], 7, 7, 1);
+  assert.ok(Math.abs(Math.hypot(...joint) - 7) < 1e-9);
+  assert.ok(
+    Math.abs(Math.hypot(end[0] - joint[0], end[1] - joint[1]) - 7) < 1e-9,
+  );
+  assert.ok(joint[0] < 0, "bend +1 puts the joint behind");
+  for (const name of Object.keys(LAYERS))
+    assert.ok(LAYERS[name](1234, 2400, 42), name);
+});
+
+// A shape's outline as straight edges [p, q] relative to its box, curves flattened.
+function edges(s) {
+  const out = [];
+  let start, p;
+  for (const c of s.cmds) {
+    const q = c[0] === "Z" ? start : c.slice(-2);
+    if (c[0] === "M") start = q;
+    else if (c[0] === "C")
+      for (let i = 1, r = p; i <= 8; i++) {
+        const t = i / 8,
+          u = 1 - t,
+          b = (k) =>
+            u * u * u * p[k] +
+            3 * u * u * t * c[1 + k] +
+            3 * u * t * t * c[3 + k] +
+            t * t * t * c[5 + k];
+        out.push([r, (r = [b(0), b(1)])]);
+      }
+    else out.push([p, q]);
+    p = q;
+  }
+  return out;
+}
+
+// The area of a filled shape where the winding number is 2 or more, by scanlines over
+// its outline. GPUI fills with the even-odd rule, so that area is a hole.
+function doubled(s, dy = 0.05) {
+  const E = edges(s);
+  let area = 0;
+  for (let y = dy / 2; y < s.box[3]; y += dy) {
+    const xs = [];
+    for (const [a, b] of E)
+      if (a[1] <= y !== b[1] <= y)
+        xs.push([
+          a[0] + ((y - a[1]) * (b[0] - a[0])) / (b[1] - a[1]),
+          b[1] > a[1] ? 1 : -1,
+        ]);
+    xs.sort((m, n) => m[0] - n[0]);
+    let w = 0;
+    for (let i = 0; i < xs.length - 1; i++)
+      if (Math.abs((w += xs[i][1])) >= 2)
+        area += (xs[i + 1][0] - xs[i][0]) * dy;
+  }
+  return area;
+}
+
+test("art: no wolf shape covers an area twice, so the even-odd fill cuts no holes", () => {
+  const frames = [
+    ...Array.from({ length: RUN_FRAMES }, (_, k) => ["run", k / RUN_FRAMES]),
+    ...Array.from({ length: 108 }, (_, k) => ["howl", k / 30]),
+    ...Array.from({ length: 108 }, (_, k) => ["sleep", k / 30]),
+  ];
+  for (const [pose, t] of frames)
+    wolf(pose, t).forEach((s, i) => {
+      if (s.stroke) return;
+      const a = doubled(s);
+      assert.ok(a < 1e-3, `${pose} ${t}: shape ${i} doubled ${a} px²`);
+    });
 });
