@@ -151,17 +151,17 @@ This page tells how to find and fix problems with herdr-slack. Start with the st
    ```
 
 2. If the file does not exist, add the status-line snippet ([deployment, step 4](deployment.md#4-add-the-status-line-snippet)). Then send one message in any Claude Code session.
-3. If the file is old, click the meter. This starts a probe if no probe ran in the last 30 min. Else a toast tells when the next probe is allowed.
+3. If the data is old, click the meter. This starts a probe if no probe ran in the last 30 min. Else a toast tells when the next probe is allowed. The probe types `/usage` in a hidden Claude Code session, which refreshes the Claude and Fable rows with no model turn.
 4. After a probe, make sure that no probe terminal stays:
 
    ```sh
    hc ls | grep herdr-usage-probe
    ```
 
-- The meter starts a probe by itself only when the data is older than 60 min. The Mac must also be in use in the last 10 min.
+- The meter starts a probe by itself only when the `/usage` data is older than 60 min. The Mac must also be in use in the last 10 min.
 - A probe that runs for more than 5 min is removed before the next probe.
-- If a manual probe fails, a toast shows the error. Make sure that `claude` starts in a new Herdr terminal.
-- For Fable, a dimmed row or a dash means that Claude Code did not refresh its `/usage` cache recently. Use Claude Code for one turn, or run `/usage` in it. To see the cache:
+- If a manual probe fails, a toast shows the error. Make sure that `claude` starts in `~/code` without a trust question, and that `/usage` works in it.
+- For Fable, a dimmed row or a dash means that no probe refreshed the `/usage` cache in the last hour. Click the meter, or run `/usage` in any Claude Code session. To see the cache:
 
   ```sh
   jq '.cachedUsageUtilization | {at: (.fetchedAtMs / 1000 | todate), fable: (.utilization.limits[] | select(.scope.model.display_name == "Fable"))}' ~/.claude.json

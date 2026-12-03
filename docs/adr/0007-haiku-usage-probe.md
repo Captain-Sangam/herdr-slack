@@ -1,6 +1,6 @@
 # ADR 0007: A Haiku probe refreshes stale Claude usage
 
-- **Status:** Accepted, 2026-11-15.
+- **Status:** Superseded by [ADR 0019](0019-usage-probe-types-usage.md), 2026-12-03. The probe now types `/usage` and makes no model turn. When the probe runs stays as here.
 
 ## Context
 

@@ -28,7 +28,7 @@ flowchart LR
 
 | Component                | Source                            | Runs as                                                  | Job                                                                                                                                                                                                     |
 | ------------------------ | --------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d, Fable 7d and Codex use. Starts a Haiku probe when the Claude data is stale.                                                                                                 |
+| `usage-meter` mod        | `mods/usage-meter/`               | Block `usage` above Settings in the sidebar              | Shows Claude 5h, Claude 7d, Fable 7d and Codex use. Starts a `/usage` probe when the Claude data is stale.                                                                                              |
 | `slack` mod, button copy | `mods/slack/`, `role: "button"`   | Block `slack-button` right of Files and Changes          | Polls Slack each minute, publishes the items, draws the button and the unread badge.                                                                                                                    |
 | `slack` mod, panel copy  | `mods/slack/`, `role: "panel"`    | Block `slack` in the right-hand panel stack `panel-body` | Draws the list, the filters, the conversation view and the composer. Posts replies. Marks read in Slack. Runs Send to agent.                                                                            |
 | `stats` mod              | `mods/stats/`                     | Block `stats`, a 42 px row above the tab bar             | Shows WORK, MACHINE, MCP and BURN groups with hover cards ([ADR 0017](adr/0017-stats-bar.md)), and a wolf in a landscape on the left (`scene.js` and `art.js`, [ADR 0018](adr/0018-wolf-landscape.md)). |
@@ -339,11 +339,11 @@ Every failure keeps the last items on screen. The status says why.
 
 The meter reads three sources every 60 s and shows each window as percent used and time to reset.
 
-- **Claude:** Claude Code gives its rate limits only to the status-line command. A line in your status-line script writes them to `~/.cache/herdr-slack/claude-usage.json` ([deployment](deployment.md#4-add-the-status-line-snippet)).
-- **Fable:** the `weekly_scoped` Fable entry of Claude Code's cached `/usage` reply in `~/.claude.json` ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)).
+- **Claude:** the newer of two readings. Claude Code gives its rate limits to the status-line command, and a line in your status-line script writes them to `~/.cache/herdr-slack/claude-usage.json` ([deployment](deployment.md#4-add-the-status-line-snippet)). Claude Code's cached `/usage` reply in `~/.claude.json` has the same windows (`session`, `weekly_all`).
+- **Fable:** the `weekly_scoped` Fable entry of the cached `/usage` reply ([ADR 0016](adr/0016-fable-usage-from-claude-config.md)). Claude Code writes that cache only when it loads the usage data, as `/usage` does.
 - **Codex:** the newest `token_count` event with `rate_limits` in the three newest Codex session logs of the last 8 days ([ADR 0008](adr/0008-codex-usage-from-logs.md)).
 
-When the Claude data is old, the meter starts a short Haiku session to refresh it ([ADR 0007](adr/0007-haiku-usage-probe.md)). This diagram shows the decision.
+When the `/usage` data is old, the meter starts a hidden Claude Code session that types `/usage` ([ADR 0019](adr/0019-usage-probe-types-usage.md)). This diagram shows the decision.
 
 ```mermaid
 flowchart TD
@@ -357,11 +357,13 @@ flowchart TD
   D -->|yes| E{Mac used in last 10 min?}
   E -->|no| Z
   E -->|yes| R
-  R --> Q[Wait for idle, then remove]
+  R --> Q[Wait for idle, type /usage]
+  Q --> X[Wait for a new cache, then remove]
 ```
 
 - The probe is a hidden `hc run` terminal named `herdr-usage-probe`. It has no `herdr.space` label, so it never shows as a tab.
-- The meter waits up to 120 s for the probe to go idle, then runs `hc kill` and `hc rm`.
+- The meter waits up to 60 s for the probe to go idle and types `/usage` with `hc keys`. It waits up to 20 s for a new `fetchedAtMs` in `~/.claude.json`, then runs `hc kill` and `hc rm`.
+- The probe makes no model turn. It uses Haiku with no tools, so a turn that starts by mistake stays small.
 - A probe that is older than 5 min is a missed cleanup. The next probe removes it first.
 
 Display rules:
@@ -400,7 +402,7 @@ The Slack token is a user token with read scopes, `chat:write` and the `*:write`
 - Calls to the Slack Web API, with the token. A reply that you send goes to Slack as a post. A read mark goes to Slack as `conversations.mark`.
 - Downloads of avatars and public media from their own hosts, without the token.
 - Send to agent: the task text goes to the agent, which sends it to its model provider. Claude then reads Slack with its own connector. Another agent gets up to about 20,000 characters of the conversation in the task.
-- The usage probe: a one-word prompt to Claude Haiku.
+- The usage probe: Claude Code's request for the usage data, as `/usage` makes it. No model prompt.
 - The stats bar: `npx` asks the npm registry for `ccusage@latest` every 10 min. `ccusage` reads the Claude Code and Codex logs on the Mac and sends nothing.
 
 ### 5.4 Trust
