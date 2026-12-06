@@ -13,6 +13,7 @@ import {
   money,
   gb,
   count,
+  short,
   arc,
   mix,
   sky,
@@ -166,9 +167,15 @@ test("burn: month total, today, Claude and Codex split, tokens", () => {
     period,
     agent: "all",
     totalCost,
-    inputTokens: 1000,
-    outputTokens: 500,
-    modelBreakdowns: models.map(([modelName, cost]) => ({ modelName, cost })),
+    totalTokens: models.length * 1000,
+    modelBreakdowns: models.map(([modelName, cost]) => ({
+      modelName,
+      cost,
+      inputTokens: 100,
+      outputTokens: 200,
+      cacheCreationTokens: 300,
+      cacheReadTokens: 400,
+    })),
   });
   const text = JSON.stringify({
     daily: [
@@ -185,7 +192,9 @@ test("burn: month total, today, Claude and Codex split, tokens", () => {
   assert.equal(b.today, 12.5);
   assert.equal(b.claude, 32.5);
   assert.equal(b.codex, 10);
-  assert.equal(b.input, 2000);
+  assert.equal(b.claudeTokens, 2000);
+  assert.equal(b.codexTokens, 1000);
+  assert.equal(b.tokens, 3000);
   assert.equal(parseBurn(text, "2026-12-03").today, 0);
   assert.equal(parseBurn("npm error", "2026-12-02"), null);
   assert.equal(parseBurn("{}", "2026-12-02"), null);
@@ -198,6 +207,11 @@ test("formats and ring arcs", () => {
   assert.equal(gb(38 * 2 ** 30), "38.0");
   assert.equal(count(1_595_113), "1,595,113");
   assert.equal(count(827), "827");
+  assert.equal(short(3_162_513_672), "3.16B");
+  assert.equal(short(396_698_083), "396.7M");
+  assert.equal(short(999_960_000), "1.00B");
+  assert.equal(short(19_954), "20.0K");
+  assert.equal(short(827), "827");
   assert.equal(arc(0, 8, 6), null);
   assert.equal(arc(100, 8, 6).length, 2);
   const [half] = arc(50, 8, 6);

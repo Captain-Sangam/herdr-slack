@@ -22,7 +22,7 @@ import {
   money,
   gb,
   size,
-  count,
+  short,
   arc,
 } from "./lib.js";
 import Scene from "./scene.js";
@@ -564,6 +564,12 @@ export default class Stats extends View {
       .when(Boolean(b), (el) =>
         el.child(dim(`+$${Math.round(b.today)} today`)),
       );
+    const tokens = (label, n, mark) =>
+      v_flex()
+        .flex_1()
+        .gap(2)
+        .child(muted(label))
+        .child(value(short(n), { mark }));
     const ago = this.burnAt
       ? Math.round((Date.now() - this.burnAt) / MIN)
       : null;
@@ -620,14 +626,11 @@ export default class Stats extends View {
             ),
             panel(
               cap("Tokens"),
-              tline(
-                lead(muted("Tokens in")),
-                div().font_weight(600).child(count(b.input)),
-              ),
-              tline(
-                lead(muted("Tokens out")),
-                div().font_weight(600).child(count(b.output)),
-              ),
+              h_flex()
+                .gap(8)
+                .child(tokens("Claude", b.claudeTokens, CLAUDE))
+                .child(tokens("Codex", b.codexTokens, CODEX))
+                .child(tokens("Total", b.tokens)),
             ),
           ],
       footer(

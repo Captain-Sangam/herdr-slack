@@ -227,13 +227,14 @@ Claude Code keeps its last `/usage` reply in `~/.claude.json`. It writes it only
 
 The stats bar reads these fields of `ccusage daily --json`:
 
-| Field                                 | Meaning                                       |
-| ------------------------------------- | --------------------------------------------- |
-| `daily[].period`                      | The local date, `YYYY-MM-DD`.                 |
-| `daily[].totalCost`                   | The day's cost at API rates, in USD.          |
-| `daily[].inputTokens`, `outputTokens` | The day's tokens, without cache tokens.       |
-| `daily[].modelBreakdowns[].modelName` | `claude-*` counts as Claude, others as Codex. |
-| `daily[].modelBreakdowns[].cost`      | That model's cost for the day.                |
+| Field                                                                                             | Meaning                                                          |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `daily[].period`                                                                                  | The local date, `YYYY-MM-DD`.                                    |
+| `daily[].totalCost`                                                                               | The day's cost at API rates, in USD.                             |
+| `daily[].totalTokens`                                                                             | The day's tokens: input, output, cache create and cache read.    |
+| `daily[].modelBreakdowns[].inputTokens`, `outputTokens`, `cacheCreationTokens`, `cacheReadTokens` | That model's tokens for the day. Their sum is the tool's tokens. |
+| `daily[].modelBreakdowns[].modelName`                                                             | `claude-*` counts as Claude, others as Codex.                    |
+| `daily[].modelBreakdowns[].cost`                                                                  | That model's cost for the day.                                   |
 
 - `ccusage` reads the Claude Code and Codex logs on the Mac. It sends nothing.
 - A run takes some seconds. The bar keeps the last good value while it runs and after a failure.
