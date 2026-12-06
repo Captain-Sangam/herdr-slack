@@ -169,6 +169,13 @@ export function pageOf(list, page, size = 5) {
 
 // BURN. `ccusage daily --since <month start> --json`: one row per day with cost
 // at API rates. Claude is the claude-* models; Codex is every other model.
+// Tokens count input, output, cache create and cache read, as ccusage's Total Tokens.
+const TOKEN_KEYS = [
+  "inputTokens",
+  "outputTokens",
+  "cacheCreationTokens",
+  "cacheReadTokens",
+];
 export function parseBurn(text, today) {
   let rows;
   try {
@@ -182,18 +189,22 @@ export function parseBurn(text, today) {
     today: 0,
     claude: 0,
     codex: 0,
-    input: 0,
-    output: 0,
+    tokens: 0,
+    claudeTokens: 0,
+    codexTokens: 0,
   };
   for (const r of rows) {
     const cost = Number(r.totalCost) || 0;
-    for (const m of r.modelBreakdowns ?? [])
-      b[String(m.modelName).startsWith("claude") ? "claude" : "codex"] +=
-        Number(m.cost) || 0;
+    for (const m of r.modelBreakdowns ?? []) {
+      const tool = String(m.modelName).startsWith("claude")
+        ? "claude"
+        : "codex";
+      b[tool] += Number(m.cost) || 0;
+      for (const k of TOKEN_KEYS) b[`${tool}Tokens`] += Number(m[k]) || 0;
+    }
     b.total += cost;
     if (r.period === today) b.today = cost;
-    b.input += Number(r.inputTokens) || 0;
-    b.output += Number(r.outputTokens) || 0;
+    b.tokens += Number(r.totalTokens) || 0;
   }
   return b;
 }
@@ -202,6 +213,17 @@ export function parseBurn(text, today) {
 const commas = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 export const money = (n) => `$${commas(n.toFixed(2))}`;
 export const count = (n) => commas(String(Math.round(n)));
+// 3.16B, 396.7M, 12.4K. The largest unit that still rounds to 1 or more, so 999.96M is 1.00B.
+const SHORT = [
+  [1e9, "B", 2],
+  [1e6, "M", 1],
+  [1e3, "K", 1],
+];
+export function short(n) {
+  for (const [v, unit, d] of SHORT)
+    if (Number((n / v).toFixed(d)) >= 1) return `${(n / v).toFixed(d)}${unit}`;
+  return count(n);
+}
 export const gb = (bytes) => (bytes / 2 ** 30).toFixed(1);
 export const size = (b) =>
   b >= 2 ** 30
